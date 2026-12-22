@@ -75,6 +75,10 @@ export interface OpenRouterCompletionOptions {
   extraBody?: Record<string, unknown>;
   /** Optional explicit fallback order, used when a task discovers live eligible models. */
   fallbackModels?: string[];
+  /** Optional connection timeout for streaming requests (ms). */
+  connectTimeoutMs?: number;
+  /** Optional external AbortSignal (e.g. client disconnect / Stop button). */
+  signal?: AbortSignal;
   /** App identity sent in HTTP-Referer / X-Title headers. */
   referer?: string;
   title?: string;
@@ -371,6 +375,8 @@ export async function openRouterCompletionStream(
     max_tokens,
     stream = true,
     extraBody,
+    connectTimeoutMs = 10_000,
+    signal: externalSignal,
     referer,
     title,
   } = options;
@@ -387,7 +393,20 @@ export async function openRouterCompletionStream(
 
   // Only time out the initial connection/headers — NEVER abort an active stream mid-response.
   const controller = new AbortController();
-  const connectTimer = setTimeout(() => controller.abort(), 15_000);
+  let timedOut = false;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      const e: OpenRouterError = new Error('Request cancelled.');
+      e.retryable = false;
+      throw e;
+    }
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  const connectTimer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, connectTimeoutMs);
 
   let response: Response;
   try {
@@ -398,16 +417,19 @@ export async function openRouterCompletionStream(
       signal: controller.signal,
     });
   } catch (err) {
-    const isTimeout = controller.signal.aborted;
+    const isCancelled = Boolean(externalSignal?.aborted);
     const e: OpenRouterError = new Error(
-      isTimeout
-        ? 'Upstream model timed out before responding. Switching to another model.'
-        : 'Network error reaching OpenRouter. Check your connection and try again.'
+      isCancelled
+        ? 'Request cancelled.'
+        : timedOut
+          ? 'Upstream model timed out before responding. Switching to another model.'
+          : 'Network error reaching OpenRouter. Check your connection and try again.'
     );
-    e.retryable = true;
+    e.retryable = !isCancelled;
     throw e;
   } finally {
     clearTimeout(connectTimer);
+    if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
   }
 
   if (!response.ok) {
@@ -424,6 +446,8 @@ export async function openRouterCompletionStream(
     );
     err.status = response.status;
     err.retryable = shouldFallback(response.status);
+    const retryAfter = response.headers.get('retry-after');
+    if (retryAfter) (err as OpenRouterError & { retryAfter?: string }).retryAfter = retryAfter;
     if (rawMessage) (err as OpenRouterError & { raw?: string }).raw = rawMessage;
     throw err;
   }

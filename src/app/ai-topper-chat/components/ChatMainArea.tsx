@@ -959,6 +959,7 @@ export default function ChatMainArea({
   const chatScrollContainerRef = useRef<HTMLDivElement>(null);
   const pendingQuestionScrollRef = useRef<string | null>(null);
   const sendInFlightRef = useRef(false);
+  const chatAbortControllerRef = useRef<AbortController | null>(null);
   // Stable session id — mirrors `sessionId` prop (set by parent on resume load).
   const sessionIdRef = useRef(sessionId);
   useEffect(() => {
@@ -2479,9 +2480,15 @@ export default function ChatMainArea({
         skillPermissions = {};
       }
 
+      // Cancel any stale in-flight request before opening a new stream.
+      chatAbortControllerRef.current?.abort();
+      const abortController = new AbortController();
+      chatAbortControllerRef.current = abortController;
+
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: fetchHeaders,
+        signal: abortController.signal,
         body: JSON.stringify({
           messages: finalPayloadMessages,
           chatId: targetChatId,
@@ -2505,7 +2512,15 @@ export default function ChatMainArea({
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        const msg = data.error || `Request failed with status ${res.status}`;
+        const statusFallback =
+          res.status === 504
+            ? 'The response timed out before finishing. Click Regenerate to try again.'
+            : res.status === 502 || res.status === 503
+              ? 'The AI service is momentarily busy. Click Regenerate to try again.'
+              : res.status === 429
+                ? 'Too many requests right now. Please wait a moment and click Regenerate.'
+                : `Could not generate a response (${res.status}). Please try again.`;
+        const msg = data.error || statusFallback;
         // FIX 3: Do NOT fire toast.error(msg) to avoid duplicate notification surface; render inline in chat only
         throw new Error(msg);
       }
@@ -2540,18 +2555,44 @@ export default function ChatMainArea({
       const decoder = new TextDecoder();
       let activeCitations = initialCitations;
       let sseBuffer = '';
+      let streamRafId: number | null = null;
+      const scheduleContentFlush = () => {
+        if (streamRafId !== null) return;
+        streamRafId = window.requestAnimationFrame(() => {
+          streamRafId = null;
+          const snapshot = accumulatedText;
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMsgId ? { ...m, content: snapshot } : m
+            )
+          );
+        });
+      };
+      const flushContentNow = () => {
+        if (streamRafId !== null) {
+          window.cancelAnimationFrame(streamRafId);
+          streamRafId = null;
+        }
+        const snapshot = accumulatedText;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantMsgId ? { ...m, content: snapshot } : m
+          )
+        );
+      };
 
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
 
         sseBuffer += decoder.decode(value, { stream: true });
-        const lines = sseBuffer.split('\n\n');
+        const lines = sseBuffer.split(/\r?\n\r?\n/);
         sseBuffer = lines.pop() ?? '';
 
         for (let line of lines) {
           line = line.trim();
-          if (line.startsWith('data: ')) {
+          if (!line || line.startsWith(':')) continue;
+          if (line.startsWith('data:')) {
             const dataStr = line.replace(/^data:\s*/, '');
             if (dataStr === '[DONE]') continue;
             const parsed = parseChatStreamEvent(dataStr);
@@ -2576,16 +2617,13 @@ export default function ChatMainArea({
                   )
                 );
               } else if (parsed.type === 'error') {
+                flushContentNow();
                 throw new Error(parsed.message);
               } else if (parsed.type === 'content') {
                 // Response generation was successful, now deduct credit
                 deductCreditOnSuccess();
                 accumulatedText += parsed.text;
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantMsgId ? { ...m, content: accumulatedText } : m
-                  )
-                );
+                scheduleContentFlush();
               }
             }
           }
@@ -2599,15 +2637,13 @@ export default function ChatMainArea({
         if (event?.type === 'content') {
           deductCreditOnSuccess();
           accumulatedText += event.text;
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantMsgId ? { ...m, content: accumulatedText } : m
-            )
-          );
         } else if (event?.type === 'error') {
+          flushContentNow();
           throw new Error(event.message);
         }
       }
+
+      flushContentNow();
 
       if (!accumulatedText.trim()) {
         throw new Error('The model returned an empty response. Please try again.');
@@ -2667,7 +2703,15 @@ export default function ChatMainArea({
         }
       }
     } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        return;
+      }
       const rawMsg = err.message || 'Failed to connect to server.';
+
+      // Restore the user's prompt if the request failed before any content arrived.
+      if (!accumulatedText.trim() && !isSystemAction) {
+        setInputValue(content);
+      }
 
       // If the chat history ALREADY contains an OpenRouter API key error,
       // render a concise, non-disruptive 1-line note instead of repeating full error block.
@@ -2735,6 +2779,7 @@ export default function ChatMainArea({
         },
       ]);
     } finally {
+      chatAbortControllerRef.current = null;
       sendInFlightRef.current = false;
       setIsStreaming(false);
     }

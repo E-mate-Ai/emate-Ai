@@ -54,6 +54,7 @@ async function getLiveFreeFallbackModels(
         'X-Title': 'e-Mate AI',
       },
       cache: 'no-store',
+      signal: AbortSignal.timeout(6_000),
     });
     if (!response.ok) return [];
 
@@ -620,142 +621,26 @@ export async function POST(req: Request) {
         ]
       : null;
 
-    let upstreamRes: Response | null = null;
-    let selectedCandidateIndex = -1;
-    let lastError: OpenRouterError | null = null;
-    let liveFallbacksLoaded = containsImage;
-    const failureDetails: string[] = [];
+    const requestId = crypto.randomUUID().slice(0, 8);
+    const requestStartMs = Date.now();
+    // Stay safely inside Vercel's maxDuration = 60s so we always emit a clean error
+    // instead of letting the platform kill the connection with HTTP 504.
+    const ROUTE_DEADLINE_MS = 52_000;
+    const remainingBudgetMs = () => Math.max(0, ROUTE_DEADLINE_MS - (Date.now() - requestStartMs));
+
+    const logTelemetry = (fields: Record<string, unknown>) => {
+      console.log(
+        JSON.stringify({
+          tag: 'emate-chat-stream',
+          requestId,
+          provider: 'openrouter',
+          elapsedMs: Date.now() - requestStartMs,
+          ...fields,
+        })
+      );
+    };
 
     const messagesToSend = containsImage && visionFoldedMessages ? visionFoldedMessages : formattedMessages;
-
-    for (let candidateIndex = 0; candidateIndex < attemptOrder.length; candidateIndex++) {
-      const candidate = attemptOrder[candidateIndex];
-      try {
-        upstreamRes = await openRouterCompletionStream(apiKey, {
-          model: candidate,
-          messages: messagesToSend as any,
-          stream: true,
-          temperature: CHAT_TEMPERATURE,
-          max_tokens: MAX_CHAT_RESPONSE_TOKENS,
-          extraBody: baseBody,
-        });
-        selectedCandidateIndex = candidateIndex;
-        break;
-      } catch (err) {
-        const oe = err as OpenRouterError;
-        // If 402 occurred because of max_tokens limit ("can only afford X" or "fewer max_tokens"), auto-recover
-        if (oe.status === 402 && oe.message && /afford\s+(\d+)/i.test(oe.message)) {
-          const affordMatch = oe.message.match(/afford\s+(\d+)/i);
-          const affordTokens = affordMatch ? parseInt(affordMatch[1], 10) : 0;
-          if (affordTokens > 60) {
-            try {
-              const retryTokens = Math.min(affordTokens - 15, MAX_CHAT_RESPONSE_TOKENS);
-              upstreamRes = await openRouterCompletionStream(apiKey, {
-                model: candidate,
-                messages: messagesToSend as any,
-                stream: true,
-                temperature: CHAT_TEMPERATURE,
-                max_tokens: retryTokens,
-                extraBody: { ...baseBody, max_tokens: retryTokens },
-              });
-              selectedCandidateIndex = candidateIndex;
-              break;
-            } catch {
-              // fall through to standard error handling
-            }
-          }
-        }
-
-        // If API key is completely invalid (401), exit cleanly
-        if (oe.status === 401) {
-          return new Response(
-            JSON.stringify({ error: 'Invalid OpenRouter API key. Please check your key in Settings.', code: 'invalid_key' }),
-            { status: 401, headers: { 'Content-Type': 'application/json' } }
-          );
-        }
-
-        const rawDetail = (oe as any)?.raw ? String((oe as any).raw).slice(0, 140) : '';
-        failureDetails.push(`${candidate} (${oe.status || 'timeout'}${rawDetail ? `: ${rawDetail}` : ''})`);
-        console.warn(`[e-Mate Auto-Mesh] Candidate ${candidate} (${candidateIndex + 1}/${attemptOrder.length}) failed (status ${oe.status}): ${oe.message}${rawDetail ? ` | raw: ${rawDetail}` : ''}. Silently cascading to next model...`);
-        upstreamRes = null;
-        lastError = oe;
-        if (candidateIndex === attemptOrder.length - 1 && !liveFallbacksLoaded) {
-          liveFallbacksLoaded = true;
-          attemptOrder.push(...await getLiveFreeFallbackModels(apiKey, attemptOrder, containsImage));
-        }
-      }
-    }
-
-    // If every streaming candidate failed on a multimodal request, try a direct non-streaming
-    // vision call across the full vision cascade before giving up.
-    if (!upstreamRes && containsImage && visionFoldedMessages) {
-      for (const fallbackModel of attemptOrder.slice(0, 8)) {
-        try {
-          const nonStreamRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({
-              model: fallbackModel,
-              messages: visionFoldedMessages,
-              stream: false,
-              temperature: CHAT_TEMPERATURE,
-              max_tokens: MAX_CHAT_RESPONSE_TOKENS,
-            }),
-            signal: AbortSignal.timeout(25_000),
-          });
-          if (!nonStreamRes.ok) {
-            const errBody = await nonStreamRes.text().catch(() => '');
-            failureDetails.push(`${fallbackModel} [non-stream] (${nonStreamRes.status}: ${errBody.slice(0, 120)})`);
-            console.warn(`[e-Mate Vision Fallback] ${fallbackModel} failed (${nonStreamRes.status}): ${errBody.slice(0, 200)}`);
-            continue;
-          }
-          const payload = (await nonStreamRes.json()) as any;
-          const answerText = extractStreamText(payload?.choices?.[0]?.message?.content).trim();
-          if (!answerText) continue;
-
-          const encoder = new TextEncoder();
-          const ssePayload =
-            `data: ${JSON.stringify({ type: 'model', model: fallbackModel })}\n\n` +
-            `data: ${JSON.stringify({ type: 'content', text: answerText })}\n\n` +
-            'data: [DONE]\n\n';
-          return new Response(encoder.encode(ssePayload), {
-            headers: {
-              'Content-Type': 'text/event-stream; charset=utf-8',
-              'Cache-Control': 'no-cache, no-transform',
-              Connection: 'keep-alive',
-              'X-Accel-Buffering': 'no',
-            },
-          });
-        } catch (fallbackErr) {
-          console.warn(`[e-Mate Vision Fallback] ${fallbackModel} error:`, fallbackErr);
-        }
-      }
-    }
-
-    if (!upstreamRes) {
-      // All candidates exhausted — return an accurate, actionable message.
-      const lastRaw = (lastError as any)?.raw ? String((lastError as any).raw).slice(0, 180) : '';
-      const errorMsg = containsImage
-        ? `Could not analyze this image right now because no vision model responded (${lastError?.status || 'provider error'}${lastRaw ? `: ${lastRaw}` : ''}). Try again shortly or connect your OpenRouter API key in Settings for reliable vision access.`
-        : lastError?.status === 402
-          ? 'The selected model requires credits. Please switch to a free model (e.g. Gemini 2.0 Flash Free) to continue without credits.'
-          : lastError?.status === 404
-            ? 'The selected model is currently unavailable on OpenRouter. Please try again in a moment.'
-            : lastError?.status && lastError.status >= 500
-              ? 'The AI providers are temporarily busy. Please try again in a moment.'
-              : lastError?.message ||
-                'OpenRouter is temporarily unavailable. Please try again in a moment, or switch to a free model.';
-      if (failureDetails.length > 0) {
-        console.warn('[e-Mate Auto-Mesh] All candidates failed:', failureDetails.join(' | '));
-      }
-      return new Response(
-        JSON.stringify({
-          error: errorMsg,
-          code: lastError?.status === 402 ? 'switch_to_free_model' : 'model_unavailable',
-        }),
-        { status: lastError?.status || 502, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
 
     // ── Build structured citation metadata via Citation Formatter Tool ─────
     const citationResult = await toolRegistry.execute('citation_formatter_tool', {
@@ -763,8 +648,10 @@ export async function POST(req: Request) {
     });
     const citations = citationResult.success && citationResult.data ? citationResult.data : [];
 
-    // ── SSE pipe: forward upstream stream straight to the client ─────────────
-    // Transforms OpenRouter's raw NDJSON SSE lines into validated typed events.
+    // ── Open SSE stream IMMEDIATELY so Vercel / proxies never 504 waiting ──
+    // All upstream model failover, retries, and streaming happen inside the
+    // already-open SSE response while periodic keepalive comments hold the
+    // connection open.
     const encoder = new TextEncoder();
     const privateReasoningPrefixes = [
       "here's a thinking process",
@@ -781,30 +668,96 @@ export async function POST(req: Request) {
 
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
     const writer = writable.getWriter();
+    let streamClosed = false;
+
+    const safeWrite = async (chunk: string) => {
+      if (streamClosed || req.signal.aborted) return;
+      try {
+        await writer.write(encoder.encode(chunk));
+      } catch {
+        streamClosed = true;
+      }
+    };
+
+    const safeClose = async () => {
+      if (streamClosed) return;
+      streamClosed = true;
+      try {
+        await writer.close();
+      } catch {
+        // Already closed by client disconnect
+      }
+    };
 
     (async () => {
+      // Immediately flush an SSE keepalive comment so headers & first bytes leave at ~0ms.
+      await safeWrite(': open\n\n');
+      const keepaliveInterval = setInterval(() => {
+        void safeWrite(': keepalive\n\n');
+      }, 10_000);
+
+      let candidateIndex = -1;
+      let candidateResponse: Response | null = null;
+      let lastError: OpenRouterError | null = null;
+      let liveFallbacksLoaded = containsImage;
+      let retryAttempts = 0;
+      let ttftMs: number | null = null;
+      let activeModelName = '';
+      let timeoutSource: string | null = null;
+      let finishReason: string | null = null;
+      let hasReadableAnswer = false;
+      let emittedText = '';
+      let streamFinishedCleanly = false;
+      const failureDetails: string[] = [];
+
       if (activeSkillName) {
-        await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'skill', name: activeSkillName })}\n\n`));
+        await safeWrite(`data: ${JSON.stringify({ type: 'skill', name: activeSkillName })}\n\n`);
       }
       if (skillNotice) {
-        await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'skill_notice', message: skillNotice })}\n\n`));
+        await safeWrite(`data: ${JSON.stringify({ type: 'skill_notice', message: skillNotice })}\n\n`);
       }
       if (skillToolStatus) {
-        await writer.write(encoder.encode(`data: ${JSON.stringify({
+        await safeWrite(`data: ${JSON.stringify({
           type: 'skill_tool',
           tool: skillToolStatus.toolName,
           success: skillToolStatus.success,
           message: skillToolStatus.success ? 'Document outline ready' : skillToolStatus.error,
-        })}\n\n`));
+        })}\n\n`);
       }
-      let candidateIndex = selectedCandidateIndex;
-      let candidateResponse: Response | null = upstreamRes;
-      let hasReadableAnswer = false;
-      let emittedText = '';
-      let streamFinishedCleanly = false;
+
+      const sleepWithAbort = (ms: number) =>
+        new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, ms);
+          req.signal.addEventListener(
+            'abort',
+            () => {
+              clearTimeout(timer);
+              resolve();
+            },
+            { once: true }
+          );
+        });
+
+      const parseRetryDelayMs = (err: OpenRouterError, attempt: number): number => {
+        const retryAfterRaw = (err as OpenRouterError & { retryAfter?: string }).retryAfter;
+        if (retryAfterRaw) {
+          const seconds = Number(retryAfterRaw);
+          if (Number.isFinite(seconds) && seconds > 0) {
+            return Math.min(seconds * 1000, 3_000);
+          }
+        }
+        // Exponential backoff with jitter (capped to avoid burning the 52s route budget).
+        const base = Math.min(250 * Math.pow(1.6, Math.min(attempt, 4)), 1_500);
+        return Math.round(base + Math.random() * 200);
+      };
 
       const openNextCandidate = async (): Promise<Response | null> => {
-        while (true) {
+        while (!req.signal.aborted && !streamClosed) {
+          if (remainingBudgetMs() < 4_500) {
+            timeoutSource = 'route_deadline';
+            return null;
+          }
+
           candidateIndex += 1;
           if (candidateIndex >= attemptOrder.length) {
             if (liveFallbacksLoaded) return null;
@@ -815,22 +768,71 @@ export async function POST(req: Request) {
           }
 
           const candidate = attemptOrder[candidateIndex];
+          const connectBudget = Math.min(containsImage ? 10_000 : 8_000, Math.max(3_500, remainingBudgetMs() - 2_500));
+
           try {
-            console.warn(`[e-Mate Auto-Mesh] ${attemptOrder[candidateIndex - 1]} returned no readable answer; trying ${candidate}.`);
-            return await openRouterCompletionStream(apiKey, {
+            retryAttempts += 1;
+            const res = await openRouterCompletionStream(apiKey, {
               model: candidate,
               messages: messagesToSend as any,
               stream: true,
               temperature: CHAT_TEMPERATURE,
               max_tokens: MAX_CHAT_RESPONSE_TOKENS,
+              connectTimeoutMs: connectBudget,
+              signal: req.signal,
               extraBody: baseBody,
             });
+            activeModelName = candidate;
+            return res;
           } catch (err) {
-            const error = err as OpenRouterError;
-            console.warn(`[e-Mate Auto-Mesh] Fallback candidate ${candidate} failed (status ${error.status}): ${error.message}.`);
-            if (error.status === 401) return null;
+            if (req.signal.aborted) return null;
+            const oe = err as OpenRouterError;
+
+            // Auto-recover from 402 max_tokens affordability errors.
+            if (oe.status === 402 && oe.message && /afford\s+(\d+)/i.test(oe.message)) {
+              const affordMatch = oe.message.match(/afford\s+(\d+)/i);
+              const affordTokens = affordMatch ? parseInt(affordMatch[1], 10) : 0;
+              if (affordTokens > 60 && remainingBudgetMs() > 5_000) {
+                try {
+                  const retryTokens = Math.min(affordTokens - 15, MAX_CHAT_RESPONSE_TOKENS);
+                  const retryRes = await openRouterCompletionStream(apiKey, {
+                    model: candidate,
+                    messages: messagesToSend as any,
+                    stream: true,
+                    temperature: CHAT_TEMPERATURE,
+                    max_tokens: retryTokens,
+                    connectTimeoutMs: Math.min(8_000, remainingBudgetMs() - 2_000),
+                    signal: req.signal,
+                    extraBody: { ...baseBody, max_tokens: retryTokens },
+                  });
+                  activeModelName = candidate;
+                  return retryRes;
+                } catch {
+                  // Fall through to next candidate
+                }
+              }
+            }
+
+            if (oe.status === 401) {
+              lastError = oe;
+              timeoutSource = 'auth_error';
+              return null;
+            }
+
+            const rawDetail = (oe as any)?.raw ? String((oe as any).raw).slice(0, 140) : '';
+            failureDetails.push(`${candidate} (${oe.status || 'timeout'}${rawDetail ? `: ${rawDetail}` : ''})`);
+            lastError = oe;
+            if (!oe.status) timeoutSource = 'provider_connect_timeout';
+
+            if (oe.status === 429 || (oe.status && oe.status >= 500)) {
+              const delay = parseRetryDelayMs(oe, candidateIndex);
+              if (remainingBudgetMs() > delay + 4_500) {
+                await sleepWithAbort(delay);
+              }
+            }
           }
         }
+        return null;
       };
 
       const continueInterruptedStream = async (
@@ -920,11 +922,14 @@ export async function POST(req: Request) {
           if (!text) return;
           if (!modelReported) {
             modelReported = true;
-            await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'model', model: modelId })}\n\n`));
+            await safeWrite(`data: ${JSON.stringify({ type: 'model', model: modelId })}\n\n`);
           }
-          if (text.trim()) hasReadableAnswer = true;
+          if (text.trim()) {
+            if (ttftMs === null) ttftMs = Date.now() - requestStartMs;
+            hasReadableAnswer = true;
+          }
           emittedText += text;
-          await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'content', text })}\n\n`));
+          await safeWrite(`data: ${JSON.stringify({ type: 'content', text })}\n\n`);
         };
 
         const processLine = async (line: string) => {
@@ -951,6 +956,7 @@ export async function POST(req: Request) {
 
           const choice = json?.choices?.[0];
           if (choice?.finish_reason === 'stop' || choice?.finish_reason === 'length') {
+            finishReason = String(choice.finish_reason);
             streamFinishedCleanly = true;
           }
 
@@ -1009,9 +1015,13 @@ export async function POST(req: Request) {
             result = await Promise.race([
               reader.read(),
               new Promise<never>((_, reject) => {
+                const idleBudget = Math.min(hasReadableAnswer ? 22_000 : 18_000, Math.max(3_000, remainingBudgetMs() - 2_000));
                 idleTimer = setTimeout(
-                  () => reject(new Error('Model stream timed out before completing.')),
-                  hasReadableAnswer ? 30_000 : 25_000
+                  () => {
+                    timeoutSource = hasReadableAnswer ? 'stream_idle_timeout' : 'first_token_timeout';
+                    reject(new Error('Model stream timed out before completing.'));
+                  },
+                  idleBudget
                 );
               }),
             ]);
@@ -1039,8 +1049,10 @@ export async function POST(req: Request) {
       };
 
       try {
-        while (candidateResponse && !hasReadableAnswer) {
-          const activeModel = attemptOrder[candidateIndex];
+        candidateResponse = await openNextCandidate();
+
+        while (candidateResponse && !hasReadableAnswer && !req.signal.aborted && !streamClosed) {
+          const activeModel = attemptOrder[candidateIndex] || activeModelName;
           try {
             const result = await consumeCandidate(candidateResponse, activeModel);
             if (result.suppressed) {
@@ -1048,16 +1060,17 @@ export async function POST(req: Request) {
             }
           } catch (err) {
             const errMessage = err instanceof Error ? err.message : String(err);
+            timeoutSource = timeoutSource || 'stream_error';
             console.warn(
               `[e-Mate Auto-Mesh] Stream error on ${activeModel} (chars=${emittedText.length}, finished=${streamFinishedCleanly}): ${errMessage}`
             );
             if (hasReadableAnswer) {
-              // If the provider already signaled completion before a trailing socket drop, finish cleanly.
               if (streamFinishedCleanly) break;
-              // Otherwise, seamlessly continue the truncated answer using the next healthy model.
-              const continued = await continueInterruptedStream(emittedText, activeModel);
+              const continued = remainingBudgetMs() > 5_000
+                ? await continueInterruptedStream(emittedText, activeModel)
+                : false;
               if (!continued) {
-                await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'error', message: 'The model response was interrupted before finishing. Click Regenerate to try again.' })}\n\n`));
+                await safeWrite(`data: ${JSON.stringify({ type: 'error', message: 'Generation paused before finishing. Click Regenerate to continue.' })}\n\n`);
               }
               break;
             }
@@ -1066,15 +1079,17 @@ export async function POST(req: Request) {
           if (!hasReadableAnswer) candidateResponse = await openNextCandidate();
         }
 
-        if (!hasReadableAnswer) {
+        if (!hasReadableAnswer && !req.signal.aborted && !streamClosed && lastError?.status !== 401 && remainingBudgetMs() > 4_000) {
           // Final non-streaming fallback for providers that drop/buffer SSE chunks
           const nonStreamCandidates = [
-            ...attemptOrder.slice(0, 3),
-            ...(await getLiveFreeFallbackModels(apiKey, attemptOrder.slice(0, 3), containsImage)).slice(0, 2),
+            ...attemptOrder.slice(0, 4),
+            ...(await getLiveFreeFallbackModels(apiKey, attemptOrder.slice(0, 4), containsImage)).slice(0, 2),
           ].filter((id, idx, arr) => id && !id.startsWith('~') && arr.indexOf(id) === idx);
 
           for (const fallbackModel of nonStreamCandidates) {
+            if (remainingBudgetMs() < 4_000 || req.signal.aborted || streamClosed) break;
             try {
+              retryAttempts += 1;
               const nonStreamRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
                 method: 'POST',
                 headers,
@@ -1085,9 +1100,13 @@ export async function POST(req: Request) {
                   temperature: CHAT_TEMPERATURE,
                   max_tokens: MAX_CHAT_RESPONSE_TOKENS,
                 }),
-                signal: AbortSignal.timeout(20_000),
+                signal: AbortSignal.timeout(Math.min(18_000, remainingBudgetMs() - 1_500)),
               });
-              if (!nonStreamRes.ok) continue;
+              if (!nonStreamRes.ok) {
+                const errBody = await nonStreamRes.text().catch(() => '');
+                failureDetails.push(`${fallbackModel} [non-stream] (${nonStreamRes.status}: ${errBody.slice(0, 120)})`);
+                continue;
+              }
               const payload = (await nonStreamRes.json()) as any;
               const text = extractStreamText(payload?.choices?.[0]?.message?.content).trim();
               if (!text) continue;
@@ -1097,8 +1116,12 @@ export async function POST(req: Request) {
               if (privateReasoningPrefixes.some((p) => lower.startsWith(p))) continue;
 
               hasReadableAnswer = true;
-              await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'model', model: fallbackModel })}\n\n`));
-              await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'content', text: stripped })}\n\n`));
+              emittedText = stripped;
+              activeModelName = fallbackModel;
+              if (ttftMs === null) ttftMs = Date.now() - requestStartMs;
+              finishReason = String(payload?.choices?.[0]?.finish_reason || 'stop');
+              await safeWrite(`data: ${JSON.stringify({ type: 'model', model: fallbackModel })}\n\n`);
+              await safeWrite(`data: ${JSON.stringify({ type: 'content', text: stripped })}\n\n`);
               break;
             } catch (fallbackErr) {
               console.warn(`[e-Mate Auto-Mesh] Non-stream fallback ${fallbackModel} failed:`, fallbackErr);
@@ -1106,17 +1129,54 @@ export async function POST(req: Request) {
           }
         }
 
-        if (!hasReadableAnswer) {
-          await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'error', message: 'No available model returned an answer. Please try again or choose another model.' })}\n\n`));
-        } else if (citations.length > 0) {
-          await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'citations', citations })}\n\n`));
+        if (!hasReadableAnswer && !req.signal.aborted && !streamClosed) {
+          const lastRaw = (lastError as any)?.raw ? String((lastError as any).raw).slice(0, 160) : '';
+          const errorMsg = lastError?.status === 401
+            ? 'Invalid OpenRouter API key. Please check your key in Settings.'
+            : containsImage
+              ? `Could not analyze this image right now (${lastError?.status || timeoutSource || 'provider error'}${lastRaw ? `: ${lastRaw}` : ''}). Please retry or connect your OpenRouter API key in Settings.`
+              : timeoutSource === 'route_deadline'
+                ? 'The AI provider took too long to respond. Please click Regenerate to try again.'
+                : lastError?.status === 402
+                  ? 'The selected model requires credits. Please switch to a free model to continue.'
+                  : 'No available model returned an answer right now. Please try again in a moment.';
+          await safeWrite(`data: ${JSON.stringify({ type: 'error', message: errorMsg })}\n\n`);
+        } else if (hasReadableAnswer && citations.length > 0) {
+          await safeWrite(`data: ${JSON.stringify({ type: 'citations', citations })}\n\n`);
         }
 
-        await writer.write(encoder.encode('data: [DONE]\n\n'));
+        logTelemetry({
+          model: activeModelName || selectedModel,
+          ttftMs,
+          totalDurationMs: Date.now() - requestStartMs,
+          outputChars: emittedText.length,
+          finishReason,
+          providerStatus: lastError?.status ?? (hasReadableAnswer ? 200 : null),
+          timeoutSource,
+          retryAttempts,
+          finalStatus: req.signal.aborted
+            ? 'client_aborted'
+            : hasReadableAnswer
+              ? 'ok'
+              : 'failed',
+          ...(failureDetails.length > 0 ? { failedCandidates: failureDetails.slice(0, 5) } : {}),
+        });
+
+        await safeWrite('data: [DONE]\n\n');
       } catch (err) {
-        await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'error', message: 'The chat request failed. Please try again.' })}\n\n`));
+        logTelemetry({
+          model: activeModelName || selectedModel,
+          ttftMs,
+          totalDurationMs: Date.now() - requestStartMs,
+          outputChars: emittedText.length,
+          timeoutSource: timeoutSource || 'unhandled_stream_error',
+          retryAttempts,
+          finalStatus: 'error',
+        });
+        await safeWrite(`data: ${JSON.stringify({ type: 'error', message: 'The chat request failed. Please try again.' })}\n\n`);
       } finally {
-        await writer.close();
+        clearInterval(keepaliveInterval);
+        await safeClose();
       }
     })();
 
@@ -1125,8 +1185,9 @@ export async function POST(req: Request) {
         'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-cache, no-transform',
         Connection: 'keep-alive',
-        'X-Accel-Buffering': 'no', // Disable Nginx/Vercel proxy buffering
-        'X-Content-Type-Options': 'nosniff', // Prevent browser content-sniffing delays
+        'X-Accel-Buffering': 'no',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Request-Id': requestId,
         'X-Citations': encodeURIComponent(JSON.stringify(citations)),
         'X-Retrieved-Chunks': encodeURIComponent(JSON.stringify(citations)),
         'X-Prompt-Cache-Hit': String(cacheEval.isHit),

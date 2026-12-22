@@ -122,6 +122,7 @@ export async function discoverLiveVisionModels(
         'X-Title': 'e-Mate AI',
       },
       cache: 'no-store',
+      signal: AbortSignal.timeout(6_000),
     });
     if (!response.ok) return [];
 

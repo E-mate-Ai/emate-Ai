@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, memo } from 'react';
 import { Copy, Check, RotateCcw, BookMarked, Sparkles, Loader2, ChevronRight, Plus } from 'lucide-react';
 import LatticeLoader from '@/components/ui/LatticeLoader';
 import StepProgress from '@/components/ui/StepProgress';
@@ -996,7 +996,7 @@ function GroundedCitationsList({
   );
 }
 
-export default function ChatMessageBubble({
+function ChatMessageBubble({
   message,
   theme = 'dark',
   onRegenerate,
@@ -1014,6 +1014,10 @@ export default function ChatMessageBubble({
   const isDark = theme === 'dark';
 
   const contentText = typeof message.content === 'string' ? message.content : '';
+  const renderedMarkdown = useMemo(
+    () => (contentText ? renderMarkdown(contentText, theme) : null),
+    [contentText, theme]
+  );
 
   const handleCopy = () => {
     navigator.clipboard.writeText(contentText);
@@ -1170,17 +1174,14 @@ export default function ChatMessageBubble({
 
         {/* Message content */}
         {!message.images?.length && <div
-          className="max-w-none text-[13px] sm:text-sm leading-[1.7] font-normal space-y-1.5"
+          className={`max-w-none text-[13px] sm:text-sm leading-[1.7] font-normal space-y-1.5${isStreaming ? ' stream-block-enter' : ''}`}
           style={{ color: isDark ? '#e4e4e7' : '#18181b' }}
         >
           {contentText ? (
             <>
-              {renderMarkdown(contentText, theme)}
+              {renderedMarkdown}
               {isStreaming && (
-                <span
-                  className="inline-block w-1.5 h-3.5 ml-1 bg-blue-500 animate-pulse align-middle rounded-xs"
-                  aria-label="streaming"
-                />
+                <span className="stream-cursor" aria-label="streaming" />
               )}
             </>
           ) : (
@@ -1461,6 +1462,15 @@ export default function ChatMessageBubble({
     </div>
   );
 }
+
+export default memo(ChatMessageBubble, (prev, next) => {
+  return (
+    prev.message === next.message &&
+    prev.theme === next.theme &&
+    prev.isStreaming === next.isStreaming &&
+    prev.processStep === next.processStep
+  );
+});
 
 // ─── Static fallback accordion (for messages loaded from history) ─────────────
 
