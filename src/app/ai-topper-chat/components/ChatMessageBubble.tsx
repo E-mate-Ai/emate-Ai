@@ -186,10 +186,11 @@ function normalizeAssistantMarkdown(raw: string): string {
         continue;
       }
 
-      // Split blockquotes or bullets glued directly onto a heading line:
+      // Split blockquotes, bullets, or numbered lists glued directly onto a heading line:
       // "## Exam-Ready Answer> A network..." -> "## Exam-Ready Answer\n\n> A network..."
       // "## Key Takeaways- A network..."    -> "## Key Takeaways\n\n- A network..."
-      const gluedHeadingMatch = partTrimmed.match(/^(#{1,6}\s+.+?)\s*(>\s+|[-*•]\s+)(.+)$/);
+      // "## How to fix it1. Switch..."      -> "## How to fix it\n\n1. Switch..."
+      const gluedHeadingMatch = partTrimmed.match(/^(#{1,6}\s+.+?)\s*(>\s+|[-*•]\s+|\d+[.)]\s+)(.+)$/);
       if (gluedHeadingMatch) {
         cleaned.push(gluedHeadingMatch[1].trim());
         cleaned.push('');
@@ -197,13 +198,28 @@ function normalizeAssistantMarkdown(raw: string): string {
         continue;
       }
 
+      // Split prose glued directly onto a heading with no space (e.g. "## What's happeningThe upstream...")
+      const gluedProseHeadingMatch = partTrimmed.match(/^(#{1,6}\s+[A-Za-z0-9'’\s]{3,45}?[a-z?!:])([A-Z][a-z]{2,}\s.*)$/);
+      if (gluedProseHeadingMatch) {
+        cleaned.push(gluedProseHeadingMatch[1].trim());
+        cleaned.push('');
+        cleaned.push(gluedProseHeadingMatch[2].trim());
+        continue;
+      }
+
       // Split bullets/blockquotes glued directly onto a bold section label:
       // "**Key Takeaways:**- Item..." -> "**Key Takeaways:**\n\n- Item..."
-      const gluedBoldLabelMatch = partTrimmed.match(/^(\*\*[^*\n]{2,60}?\*\*[:.]?)\s*(>\s+|[-*•]\s+)(.+)$/);
+      const gluedBoldLabelMatch = partTrimmed.match(/^(\*\*[^*\n]{2,60}?\*\*[:.]?)\s*(>\s+|[-*•]\s+|\d+[.)]\s+)(.+)$/);
       if (gluedBoldLabelMatch) {
         cleaned.push(gluedBoldLabelMatch[1].trim());
         cleaned.push('');
         cleaned.push(`${gluedBoldLabelMatch[2].trim()} ${gluedBoldLabelMatch[3].trim()}`);
+        continue;
+      }
+
+      // Remove stray leading dash inside a bullet line ("- – text" -> "- text")
+      if (/^\s*[-*•]\s+[–—-]\s+/.test(part)) {
+        cleaned.push(part.replace(/^(\s*[-*•]\s+)[–—-]\s+/, '$1'));
         continue;
       }
 
@@ -429,7 +445,7 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
     const headingMatch = trimmed.match(/^(#{1,6})\s+(.*)$/);
     if (headingMatch) {
       const level = headingMatch[1].length;
-      const headingText = headingMatch[2].replace(/\s+#+$/, '').trim();
+      const headingText = headingMatch[2].replace(/\s+#+$/, '').replace(/\*+$/, '').trim();
       if (level <= 2) {
         result.push(
           <h2

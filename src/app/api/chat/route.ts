@@ -324,6 +324,39 @@ export async function POST(req: Request) {
       }
     }
 
+    // ── Filter out failed/error assistant bubbles from history so the model
+    // never treats a previous provider error as conversation context. ───────
+    const isErrorBubble = (msg: any): boolean => {
+      if (msg?.role !== 'assistant' || typeof msg?.content !== 'string') return false;
+      const text = msg.content.trim().toLowerCase();
+      return (
+        text.startsWith('upstream model provider is currently experiencing issues') ||
+        text.startsWith('selected model id ') ||
+        text.startsWith('openrouter is temporarily unavailable') ||
+        text.startsWith('no available model returned an answer') ||
+        text.startsWith('the ai providers are temporarily busy') ||
+        text.startsWith('the selected model is currently unavailable') ||
+        text.startsWith('the model response was interrupted') ||
+        text.startsWith('the chat request failed') ||
+        text.startsWith('invalid openrouter api key') ||
+        text.startsWith('oops! no credits left') ||
+        text.startsWith('network error reaching openrouter')
+      );
+    };
+
+    const rawHistory = messages.slice(0, -1);
+    const cleanedHistory: Array<{ role: any; content: any }> = [];
+    for (let idx = 0; idx < rawHistory.length; idx++) {
+      const m = rawHistory[idx];
+      if (isErrorBubble(m)) {
+        // Drop the failed assistant turn (and keep the user turn only if it wasn't just a failed retry)
+        continue;
+      }
+      if (typeof m?.content === 'string' && m.content.trim().length > 0) {
+        cleanedHistory.push({ role: m.role, content: m.content });
+      }
+    }
+
     // ── Build Structured Prompt via Unified Harness Prompt Engine ───────────
     const chatPromptPayload = buildChatPrompt({
       subject,
@@ -335,10 +368,7 @@ export async function POST(req: Request) {
       studyPlanContext: isGeneralChat ? undefined : studyPlanContext,
       isGroundingWeak,
       userPatternContext,
-      historyMessages: messages.slice(0, -1).map((m: any) => ({
-        role: m.role,
-        content: m.content,
-      })),
+      historyMessages: cleanedHistory,
       currentUserMessage: lastUserMessage,
     });
 
