@@ -315,32 +315,68 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
         codeLines.push(lines[i]);
         i++;
       }
+      const displayLang = lang
+        ? lang.charAt(0).toUpperCase() + lang.slice(1).toLowerCase()
+        : 'Code';
+      const codeContent = codeLines.join('\n');
       result.push(
         <div
           key={`code-${i}`}
-          className="relative my-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-950 overflow-hidden font-mono text-sm shadow-md"
+          className="relative my-3.5 rounded-2xl overflow-hidden font-mono text-sm"
+          style={{
+            background: isDark ? '#141416' : '#f4f4f6',
+            border: isDark ? '1px solid rgba(255,255,255,0.09)' : '1px solid rgba(0,0,0,0.08)',
+          }}
         >
-          <div className="flex items-center justify-between px-4 py-1.5 bg-zinc-900/70 border-b border-zinc-800 text-xs text-zinc-400 font-sans">
-            <span className="flex items-center gap-2">
-              <span className="flex gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-zinc-700" />
-                <span className="w-2 h-2 rounded-full bg-zinc-700" />
-              </span>
-              <span>{lang || 'code'}</span>
+          <div
+            className="flex items-center justify-between px-4 py-2 text-xs font-sans font-medium"
+            style={{
+              background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
+              borderBottom: isDark ? '1px solid rgba(255,255,255,0.07)' : '1px solid rgba(0,0,0,0.06)',
+              color: isDark ? '#d4d4d8' : '#27272a',
+            }}
+          >
+            <span className="flex items-center gap-1.5">
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className="opacity-80"
+              >
+                <polyline points="16 18 22 12 16 6" />
+                <polyline points="8 6 2 12 8 18" />
+              </svg>
+              <span>{displayLang}</span>
             </span>
             <button
+              type="button"
               onClick={() => {
-                navigator.clipboard.writeText(codeLines.join('\n'));
+                navigator.clipboard.writeText(codeContent);
                 toast.success('Code copied to clipboard!');
               }}
-              className="px-1.5 py-0.5 rounded-md hover:bg-white/5 hover:text-zinc-100 transition-colors"
+              className="flex items-center gap-1 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
+              style={{
+                color: isDark ? '#a1a1aa' : '#52525b',
+              }}
+              title="Copy code"
+              aria-label="Copy code"
             >
-              Copy
+              <Copy size={13} />
+              <span>Copy</span>
             </button>
           </div>
-          <pre className="p-4 overflow-x-auto bg-transparent text-zinc-100 whitespace-pre scrollbar-thin scrollbar-thumb-zinc-800 scrollbar-track-transparent">
-            <code className="text-xs font-mono leading-relaxed bg-transparent overflow-x-auto whitespace-pre">
-              {codeLines.join('\n')}
+          <pre
+            className="px-4 py-3 overflow-x-auto bg-transparent whitespace-pre scrollbar-thin"
+            style={{ color: isDark ? '#e4e4e7' : '#18181b' }}
+          >
+            <code className="text-[12.5px] font-mono leading-[1.6] bg-transparent whitespace-pre">
+              {codeContent}
             </code>
           </pre>
         </div>

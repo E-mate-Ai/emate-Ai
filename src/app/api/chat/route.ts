@@ -25,7 +25,9 @@ import {
   IMAGE_ANALYSIS_SYSTEM_PROMPT,
   VISION_FALLBACK_MODELS,
   buildImageAnalysisUserPrompt,
+  discoverLiveVisionModels,
 } from '@/lib/visionIntegration';
+import { orchestrateNeuralBrain } from '@/lib/neural-brain';
 
 const MAX_CHAT_RESPONSE_TOKENS = 4096;
 // Low temperature keeps explanations consistent, factual, and referential across repeated queries.
@@ -341,6 +343,7 @@ export async function POST(req: Request) {
         text.startsWith('no available model returned an answer') ||
         text.startsWith('the ai providers are temporarily busy') ||
         text.startsWith('the selected model is currently unavailable') ||
+        text.startsWith('could not analyze this image right now') ||
         text.startsWith('the model response was interrupted') ||
         text.startsWith('the chat request failed') ||
         text.startsWith('invalid openrouter api key') ||
@@ -461,11 +464,30 @@ export async function POST(req: Request) {
       notebookContext,
     });
 
+    // ── eMate Neural Brain Orchestration Layer ──────────────────────────────
+    const hasDocumentAttachment = requestAttachments.some((att: any) =>
+      Boolean(att?.text) ||
+      (att?.mimeType && !String(att.mimeType).startsWith('image/'))
+    );
+    const neuralBrain = orchestrateNeuralBrain({
+      userMessage: requestText,
+      history: cleanedHistory.filter((m) => typeof m.content === 'string') as Array<{ role: string; content: string }>,
+      isGeneralChat,
+      studyModeHint: mode === 'sprint' ? 'sprint' : 'deep-dive',
+      hasImageAttachment: containsImage,
+      hasDocumentAttachment,
+      hasRetrievedChunks: retrievedChunks.length > 0,
+      hasNotebookContext: Boolean(notebookContext && String(notebookContext).trim().length > 0),
+      hasStudyPlanContext: Boolean(!isGeneralChat && studyPlanContext && String(studyPlanContext).trim().length > 0),
+      hasUserMemory: Boolean(userPatternContext && userPatternContext.trim().length > 0),
+      activeSkillName,
+    });
+
     // Use provider-native cache_control only for providers known to support it;
     // free OpenRouter models expect a plain string system message and can 400/502 on array content.
     const supportsPromptCacheControl =
       selectedModel.startsWith('anthropic/') || selectedModel.startsWith('google/gemini-');
-    const systemContent = `${systemMessage.content}${containsImage ? `\n\n${IMAGE_ANALYSIS_SYSTEM_PROMPT}` : ''}${skillContext}`;
+    const systemContent = `${systemMessage.content}\n\n${neuralBrain.directive}${containsImage ? `\n\n${IMAGE_ANALYSIS_SYSTEM_PROMPT}` : ''}${skillContext}`;
     const cachedSystemMessage = promptCache.buildCachedSystemMessage(
       systemContent,
       supportsPromptCacheControl
@@ -554,26 +576,63 @@ export async function POST(req: Request) {
      * 16 free OpenRouter models if any model crashes or rate-limits.
      */
     const baseCascade = getFreeModelCascade(selectedModel).filter((id) => id && !id.startsWith('~'));
-    // When an image is attached, strictly route through vision-capable models first
-    // (never fall back to text-only models that ignore or hallucinate the image).
+    // When an image is attached, discover currently live free vision models upfront
+    // instead of relying only on hardcoded slugs that may be rate-limited or down.
+    let liveVisionUpfront: string[] = [];
+    if (containsImage) {
+      liveVisionUpfront = await discoverLiveVisionModels(apiKey, VISION_FALLBACK_MODELS);
+    }
+
     const attemptOrder = containsImage
       ? [
           ...(selectedMetadata?.capabilities.supportsVisionInput && !selectedModel.startsWith('~') ? [selectedModel] : []),
+          ...liveVisionUpfront,
           ...VISION_FALLBACK_MODELS,
+          // If the user supplied their own OpenRouter key, keep reliable vision models as last-resort fallbacks
+          ...(userKey ? ['google/gemini-2.5-flash', 'openai/gpt-4o-mini'] : []),
         ].filter((id, idx, arr) => id && arr.indexOf(id) === idx)
       : baseCascade;
+
+    // For image requests, fold the image-analysis instructions into a compact user-role
+    // multimodal message as well — many free OpenRouter vision models crash (400/500/502)
+    // when given a separate `system` message alongside an `image_url` array.
+    const visionFoldedMessages = containsImage
+      ? [
+          {
+            role: 'user',
+            content: (() => {
+              const lastMsg = formattedMessages[formattedMessages.length - 1] as any;
+              if (Array.isArray(lastMsg?.content)) {
+                const firstText = lastMsg.content.find((p: any) => p.type === 'text');
+                const rest = lastMsg.content.filter((p: any) => p !== firstText);
+                return [
+                  {
+                    type: 'text',
+                    text: `${IMAGE_ANALYSIS_SYSTEM_PROMPT}\n\n${firstText?.text || 'Analyze this image and answer my request.'}`,
+                  },
+                  ...rest,
+                ];
+              }
+              return `${IMAGE_ANALYSIS_SYSTEM_PROMPT}\n\n${String(lastUserMessage || '')}`;
+            })(),
+          },
+        ]
+      : null;
 
     let upstreamRes: Response | null = null;
     let selectedCandidateIndex = -1;
     let lastError: OpenRouterError | null = null;
-    let liveFallbacksLoaded = false;
+    let liveFallbacksLoaded = containsImage;
+    const failureDetails: string[] = [];
+
+    const messagesToSend = containsImage && visionFoldedMessages ? visionFoldedMessages : formattedMessages;
 
     for (let candidateIndex = 0; candidateIndex < attemptOrder.length; candidateIndex++) {
       const candidate = attemptOrder[candidateIndex];
       try {
         upstreamRes = await openRouterCompletionStream(apiKey, {
           model: candidate,
-          messages: formattedMessages as any,
+          messages: messagesToSend as any,
           stream: true,
           temperature: CHAT_TEMPERATURE,
           max_tokens: MAX_CHAT_RESPONSE_TOKENS,
@@ -592,7 +651,7 @@ export async function POST(req: Request) {
               const retryTokens = Math.min(affordTokens - 15, MAX_CHAT_RESPONSE_TOKENS);
               upstreamRes = await openRouterCompletionStream(apiKey, {
                 model: candidate,
-                messages: formattedMessages as any,
+                messages: messagesToSend as any,
                 stream: true,
                 temperature: CHAT_TEMPERATURE,
                 max_tokens: retryTokens,
@@ -600,7 +659,7 @@ export async function POST(req: Request) {
               });
               selectedCandidateIndex = candidateIndex;
               break;
-            } catch (retryErr) {
+            } catch {
               // fall through to standard error handling
             }
           }
@@ -614,9 +673,9 @@ export async function POST(req: Request) {
           );
         }
 
-        // Silent auto-failover: if candidate fails for ANY reason (status, timeout, quota, 402, 429, 5xx),
-        // seamlessly switch to the next free model in the cascade without alerting user!
-        console.warn(`[e-Mate Auto-Mesh] Candidate ${candidate} (${candidateIndex + 1}/${attemptOrder.length}) failed (status ${oe.status}): ${oe.message}${(oe as any)?.raw ? ` | raw: ${(oe as any).raw}` : ''}. Silently cascading to next model...`);
+        const rawDetail = (oe as any)?.raw ? String((oe as any).raw).slice(0, 140) : '';
+        failureDetails.push(`${candidate} (${oe.status || 'timeout'}${rawDetail ? `: ${rawDetail}` : ''})`);
+        console.warn(`[e-Mate Auto-Mesh] Candidate ${candidate} (${candidateIndex + 1}/${attemptOrder.length}) failed (status ${oe.status}): ${oe.message}${rawDetail ? ` | raw: ${rawDetail}` : ''}. Silently cascading to next model...`);
         upstreamRes = null;
         lastError = oe;
         if (candidateIndex === attemptOrder.length - 1 && !liveFallbacksLoaded) {
@@ -627,37 +686,16 @@ export async function POST(req: Request) {
     }
 
     // If every streaming candidate failed on a multimodal request, try a direct non-streaming
-    // vision call (with the system directive folded into the user text block) before giving up.
-    if (!upstreamRes && containsImage) {
-      const foldedMessages = [
-        {
-          role: 'user',
-          content: (() => {
-            const lastMsg = formattedMessages[formattedMessages.length - 1] as any;
-            if (Array.isArray(lastMsg?.content)) {
-              const firstText = lastMsg.content.find((p: any) => p.type === 'text');
-              const rest = lastMsg.content.filter((p: any) => p !== firstText);
-              return [
-                {
-                  type: 'text',
-                  text: `${systemContent}\n\n${firstText?.text || 'Analyze this image and answer my request.'}`,
-                },
-                ...rest,
-              ];
-            }
-            return `${systemContent}\n\n${String(lastUserMessage || '')}`;
-          })(),
-        },
-      ];
-
-      for (const fallbackModel of attemptOrder.slice(0, 6)) {
+    // vision call across the full vision cascade before giving up.
+    if (!upstreamRes && containsImage && visionFoldedMessages) {
+      for (const fallbackModel of attemptOrder.slice(0, 8)) {
         try {
           const nonStreamRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
             method: 'POST',
             headers,
             body: JSON.stringify({
               model: fallbackModel,
-              messages: foldedMessages,
+              messages: visionFoldedMessages,
               stream: false,
               temperature: CHAT_TEMPERATURE,
               max_tokens: MAX_CHAT_RESPONSE_TOKENS,
@@ -666,6 +704,7 @@ export async function POST(req: Request) {
           });
           if (!nonStreamRes.ok) {
             const errBody = await nonStreamRes.text().catch(() => '');
+            failureDetails.push(`${fallbackModel} [non-stream] (${nonStreamRes.status}: ${errBody.slice(0, 120)})`);
             console.warn(`[e-Mate Vision Fallback] ${fallbackModel} failed (${nonStreamRes.status}): ${errBody.slice(0, 200)}`);
             continue;
           }
@@ -693,9 +732,11 @@ export async function POST(req: Request) {
     }
 
     if (!upstreamRes) {
-      // All candidates exhausted — surface a helpful error suggesting free models.
-      const errorMsg =
-        lastError?.status === 402
+      // All candidates exhausted — return an accurate, actionable message.
+      const lastRaw = (lastError as any)?.raw ? String((lastError as any).raw).slice(0, 180) : '';
+      const errorMsg = containsImage
+        ? `Could not analyze this image right now because no vision model responded (${lastError?.status || 'provider error'}${lastRaw ? `: ${lastRaw}` : ''}). Try again shortly or connect your OpenRouter API key in Settings for reliable vision access.`
+        : lastError?.status === 402
           ? 'The selected model requires credits. Please switch to a free model (e.g. Gemini 2.0 Flash Free) to continue without credits.'
           : lastError?.status === 404
             ? 'The selected model is currently unavailable on OpenRouter. Please try again in a moment.'
@@ -703,6 +744,9 @@ export async function POST(req: Request) {
               ? 'The AI providers are temporarily busy. Please try again in a moment.'
               : lastError?.message ||
                 'OpenRouter is temporarily unavailable. Please try again in a moment, or switch to a free model.';
+      if (failureDetails.length > 0) {
+        console.warn('[e-Mate Auto-Mesh] All candidates failed:', failureDetails.join(' | '));
+      }
       return new Response(
         JSON.stringify({
           error: errorMsg,
@@ -772,7 +816,7 @@ export async function POST(req: Request) {
             console.warn(`[e-Mate Auto-Mesh] ${attemptOrder[candidateIndex - 1]} returned no readable answer; trying ${candidate}.`);
             return await openRouterCompletionStream(apiKey, {
               model: candidate,
-              messages: formattedMessages as any,
+              messages: messagesToSend as any,
               stream: true,
               temperature: CHAT_TEMPERATURE,
               max_tokens: MAX_CHAT_RESPONSE_TOKENS,
@@ -938,7 +982,7 @@ export async function POST(req: Request) {
                 headers,
                 body: JSON.stringify({
                   model: fallbackModel,
-                  messages: formattedMessages,
+                  messages: messagesToSend,
                   stream: false,
                   temperature: CHAT_TEMPERATURE,
                   max_tokens: MAX_CHAT_RESPONSE_TOKENS,
@@ -990,6 +1034,9 @@ export async function POST(req: Request) {
         'X-Prompt-Cache-Hit': String(cacheEval.isHit),
         'X-Prompt-Cache-Saved': String(cacheEval.tokensSaved),
         'X-Prompt-Cache-Fingerprint': cacheEval.shortKey,
+        'X-Neural-Mode': neuralBrain.analysis.mode,
+        'X-Neural-Language': neuralBrain.analysis.language,
+        'X-Neural-Complexity': neuralBrain.analysis.complexity,
       },
     });
   } catch (err: any) {
