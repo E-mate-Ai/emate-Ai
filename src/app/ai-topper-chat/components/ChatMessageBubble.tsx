@@ -1148,6 +1148,19 @@ function ChatMessageBubble({
 
   const showProcessAccordion = !message.quiz && !message.isGeneralChat && processStep >= 1;
   const isGeneratingImage = Boolean(message.images?.some((img) => img.status === 'generating' || img.status === 'enhancing'));
+  const showThinkingOnly =
+    isStreaming && !contentText && !message.images?.length && !message.generatedDoc && !message.quiz && !message.flashcardDeck;
+  const hasBubbleBody = Boolean(
+    contentText ||
+      message.images?.length ||
+      message.generatedDoc ||
+      message.quiz ||
+      message.flashcardDeck ||
+      message.blocks?.length ||
+      message.presentationRequest ||
+      message.analyzerReport ||
+      showProcessAccordion
+  );
 
   return (
     <div className="w-full fade-in-up group transition-colors flex flex-col items-start gap-1.5 my-1">
@@ -1163,8 +1176,29 @@ function ChatMessageBubble({
           duration={1600}
         />
       )}
+      {/* Standalone Thinking indicator — never merged inside the response bubble */}
+      {showThinkingOnly && (
+        <div className="px-1 py-1.5">
+          <LatticeLoader
+            status="working"
+            label="Thinking"
+            pattern="orbit"
+            grid={3}
+            shape="round"
+            color="#3b82f6"
+            doneColor="#22c55e"
+            errorColor="#ef4444"
+            cellSize={5.5}
+            gap={2}
+            fontSize={13}
+            step={90}
+            idleOpacity={0.15}
+            showTimer={false}
+          />
+        </div>
+      )}
       {/* Assistant Message Container Card */}
-      <div className={message.quiz || message.flashcardDeck
+      {hasBubbleBody && <div className={message.quiz || message.flashcardDeck
         ? 'w-full max-w-none rounded-none bg-transparent p-0 text-[#f0f0f0] shadow-none'
         : message.images?.length
           ? 'w-[min(472px,100%)] max-w-full px-3 py-3 rounded-[22px] bg-[#e5e5e5] dark:bg-zinc-800/80 text-[#1a1a1a] dark:text-[#f0f0f0] shadow-2xs'
@@ -1173,36 +1207,13 @@ function ChatMessageBubble({
         {showProcessAccordion && <ProcessAccordion processStep={processStep} theme={theme} />}
 
         {/* Message content */}
-        {!message.images?.length && <div
+        {!message.images?.length && contentText && <div
           className={`max-w-none text-[13px] sm:text-sm leading-[1.7] font-normal space-y-1.5${isStreaming ? ' stream-block-enter' : ''}`}
           style={{ color: isDark ? '#e4e4e7' : '#18181b' }}
         >
-          {contentText ? (
-            <>
-              {renderedMarkdown}
-              {isStreaming && (
-                <span className="stream-cursor" aria-label="streaming" />
-              )}
-            </>
-          ) : (
-            isStreaming && !message.images?.length && !message.generatedDoc && (
-              <LatticeLoader
-                status="working"
-                label="Thinking"
-                pattern="orbit"
-                grid={3}
-                shape="round"
-                color="#3b82f6"
-                doneColor="#22c55e"
-                errorColor="#ef4444"
-                cellSize={5.5}
-                gap={2}
-                fontSize={13}
-                step={90}
-                idleOpacity={0.15}
-                showTimer={false}
-              />
-            )
+          {renderedMarkdown}
+          {isStreaming && (
+            <span className="stream-cursor" aria-label="streaming" />
           )}
         </div>}
 
@@ -1421,7 +1432,7 @@ function ChatMessageBubble({
             onReinforce={(topics, submission) => onReinforce(topics, submission, message.quiz)}
           />
         )}
-      </div>
+      </div>}
 
       {/* Actions */}
       {!message.quiz && <div className="flex items-center gap-2 mt-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150 pl-2">

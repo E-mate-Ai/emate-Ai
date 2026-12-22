@@ -54,7 +54,10 @@ type UserRow = {
   email?: string | null;
   full_name?: string | null;
   avatar_url?: string | null;
+  created_at?: string | null;
+  last_sign_in_at?: string | null;
   updated_at?: string | null;
+  provider?: string | null;
 };
 
 type CreditRow = {
@@ -299,6 +302,7 @@ export default function AdminDashboard({ section = 'overview' }: { section?: Adm
   const [mode, setMode] = useState<string>('');
   const [settingsStorageAvailable, setSettingsStorageAvailable] = useState(false);
   const [settingsStorageError, setSettingsStorageError] = useState<string | null>(null);
+  const [userDataWarning, setUserDataWarning] = useState<string | null>(null);
   const [savingFlagId, setSavingFlagId] = useState<string | null>(null);
   const [savingModelId, setSavingModelId] = useState<string | null>(null);
   const [savingEngine, setSavingEngine] = useState(false);
@@ -325,7 +329,7 @@ export default function AdminDashboard({ section = 'overview' }: { section?: Adm
       const [overviewRes, usersRes, activityRes, creditsRes, healthRes, flagsRes, modelConfigRes] =
         await Promise.all([
           fetch('/api/admin?action=overview').catch(() => null),
-          fetch('/api/admin?action=recent-users').catch(() => null),
+          fetch('/api/admin?action=users').catch(() => null),
           fetch('/api/admin?action=activity').catch(() => null),
           fetch('/api/admin?action=credits').catch(() => null),
           fetch('/api/admin?action=health').catch(() => null),
@@ -358,6 +362,7 @@ export default function AdminDashboard({ section = 'overview' }: { section?: Adm
       setMetrics(overviewData.metrics ?? null);
       setMode(overviewData.mode ?? '');
       setUsers(usersData?.users ?? []);
+      setUserDataWarning(usersData?.warning || overviewData?.warning || null);
       setActivity(activityData?.activity ?? []);
       setCredits(creditsData?.credits ?? []);
       setHealth(healthData?.health ?? []);
@@ -833,8 +838,20 @@ export default function AdminDashboard({ section = 'overview' }: { section?: Adm
                 {(section === 'overview' || section === 'users') && (
                   <Panel
                     title="Registered Users"
-                    action={<span className="text-xs text-slate-500">{users.length} shown</span>}
+                    action={
+                      <span className="text-xs text-slate-500">
+                        {metrics?.totalUsers
+                          ? `${users.length} of ${metrics.totalUsers} shown`
+                          : `${users.length} shown`}
+                      </span>
+                    }
                   >
+                    {userDataWarning && (
+                      <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                        <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+                        <span>{userDataWarning}</span>
+                      </div>
+                    )}
                     <div
                       id="users"
                       className="scroll-mt-24 overflow-hidden rounded-xl border border-slate-200"
@@ -849,7 +866,14 @@ export default function AdminDashboard({ section = 'overview' }: { section?: Adm
                         </thead>
                         <tbody className="divide-y divide-slate-200 bg-white">
                           {users.length === 0 ? (
-                            <EmptyRow cols={3} label="No registered users yet" />
+                            <EmptyRow
+                              cols={3}
+                              label={
+                                userDataWarning
+                                  ? 'User list unavailable — see warning above'
+                                  : 'No registered users yet'
+                              }
+                            />
                           ) : (
                             users.map((u) => (
                               <tr key={u.id} className="hover:bg-slate-50 transition-colors">
@@ -858,16 +882,18 @@ export default function AdminDashboard({ section = 'overview' }: { section?: Adm
                                     <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700">
                                       {(u.full_name || u.email || '?')[0].toUpperCase()}
                                     </div>
-                                    <span className="text-slate-700 max-w-[100px] truncate">
-                                      {u.full_name || '—'}
+                                    <span className="text-slate-700 max-w-[140px] truncate">
+                                      {u.full_name || u.email?.split('@')[0] || '—'}
                                     </span>
                                   </div>
                                 </td>
-                                <td className="px-4 py-3 font-mono text-xs text-slate-600 max-w-[160px] truncate">
+                                <td className="px-4 py-3 font-mono text-xs text-slate-600 max-w-[200px] truncate">
                                   {u.email || '—'}
                                 </td>
                                 <td className="px-4 py-3 text-right text-xs text-slate-500 whitespace-nowrap">
-                                  {u.updated_at ? formatRelTime(u.updated_at) : '—'}
+                                  {u.last_sign_in_at || u.updated_at || u.created_at
+                                    ? formatRelTime(u.last_sign_in_at || u.updated_at || u.created_at || '')
+                                    : '—'}
                                 </td>
                               </tr>
                             ))
