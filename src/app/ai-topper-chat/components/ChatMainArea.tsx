@@ -2330,24 +2330,58 @@ export default function ChatMainArea({
         sendAttachments.length > 0 ? await convertFilesToBase64(sendAttachments) : [];
       if (base64Attachments.length > 0) {
         const lastMsg = finalPayloadMessages[finalPayloadMessages.length - 1];
-        const preview = attachmentPreviewData.map((file) => {
-          const matched = base64Attachments.find((att) => att.fileName === file.fileName);
-          const b64 = matched?.data || '';
-          return {
-            ...file,
-            data: b64
+        const preview = await Promise.all(
+          attachmentPreviewData.map(async (file) => {
+            const matched = base64Attachments.find((att) => att.fileName === file.fileName);
+            const b64 = matched?.data || '';
+            const fullDataUrl = b64
               ? `data:${file.mimeType || 'application/octet-stream'};base64,${b64}`
-              : file.data,
-            text: matched?.text,
-          };
-        });
+              : file.data;
+
+            // Compress large image previews to a compact thumbnail so they persist safely in chat history
+            let displayData = fullDataUrl;
+            if (file.kind === 'image' && fullDataUrl.startsWith('data:image/') && fullDataUrl.length > 250_000) {
+              try {
+                const compressed = await new Promise<string>((resolve) => {
+                  const img = new Image();
+                  img.onload = () => {
+                    const maxDim = 480;
+                    const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(img.width * scale));
+                    canvas.height = Math.max(1, Math.round(img.height * scale));
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) return resolve(fullDataUrl);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    resolve(canvas.toDataURL('image/jpeg', 0.72));
+                  };
+                  img.onerror = () => resolve(fullDataUrl);
+                  img.src = fullDataUrl;
+                });
+                displayData = compressed;
+              } catch {
+                displayData = fullDataUrl;
+              }
+            }
+
+            return {
+              ...file,
+              data: displayData,
+              text: matched?.text,
+            };
+          })
+        );
         (lastMsg as any).attachments = preview;
-        // Update React state so the bubble immediately shows the base64 image
+        const updatedWithPreviews = newMessages.map((m) =>
+          m.id === userMsg.id ? { ...m, attachments: preview } : m
+        );
+        // Update React state and persist compact image thumbnails immediately
         setMessages((prev) =>
           prev.map((m) =>
             m.id === userMsg.id ? { ...m, attachments: preview } : m
           )
         );
+        saveChatTranscript(targetChatId, updatedWithPreviews);
       }
 
       // If we have attachments, modify the last user message to include them

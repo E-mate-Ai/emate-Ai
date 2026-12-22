@@ -33,7 +33,11 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 /** Parse a specific cookie value from a raw Cookie header string */
-async function getLiveFreeFallbackModels(apiKey: string, excludedModels: string[]): Promise<string[]> {
+async function getLiveFreeFallbackModels(
+  apiKey: string,
+  excludedModels: string[],
+  requireVision = false
+): Promise<string[]> {
   try {
     const response = await fetch('https://openrouter.ai/api/v1/models', {
       headers: {
@@ -61,10 +65,11 @@ async function getLiveFreeFallbackModels(apiKey: string, excludedModels: string[
         return Boolean(
           candidate.id &&
           !excluded.has(candidate.id) &&
+          !candidate.id.startsWith('~') &&
           candidate.id !== 'openrouter/auto' &&
           Number(candidate.pricing?.prompt ?? 1) === 0 &&
           Number(candidate.pricing?.completion ?? 1) === 0 &&
-          (!inputModalities || inputModalities.includes('text')) &&
+          (!inputModalities || (inputModalities.includes('text') && (!requireVision || inputModalities.includes('image')))) &&
           (!outputModalities || outputModalities.includes('text'))
         );
       })
@@ -239,7 +244,7 @@ export async function POST(req: Request) {
       const { taskType } = classifyTask(lastUserText, attachments, undefined);
       const resolution = resolveModelForTask(undefined, taskType, hasVisionAttachment);
       selectedModel = resolution.model.id;
-    } else if (isGuest || isUsingServerKey || !model || model === 'emate') {
+    } else if (isGuest || isUsingServerKey || !model || model === 'emate' || String(model).startsWith('~')) {
       selectedModel = activeEngine;
     } else {
       selectedModel = model;
@@ -504,7 +509,14 @@ export async function POST(req: Request) {
      * Tries the primary model first, then silently cascades through all other
      * 16 free OpenRouter models if any model crashes or rate-limits.
      */
-    const attemptOrder = getFreeModelCascade(selectedModel);
+    const baseCascade = getFreeModelCascade(selectedModel).filter((id) => id && !id.startsWith('~'));
+    const attemptOrder = containsImage
+      ? [
+          'google/gemma-4-31b-it:free',
+          'google/gemma-4-26b-a4b-it:free',
+          ...baseCascade,
+        ].filter((id, idx, arr) => arr.indexOf(id) === idx)
+      : baseCascade;
 
     let upstreamRes: Response | null = null;
     let selectedCandidateIndex = -1;
@@ -564,7 +576,7 @@ export async function POST(req: Request) {
         lastError = oe;
         if (candidateIndex === attemptOrder.length - 1 && !liveFallbacksLoaded) {
           liveFallbacksLoaded = true;
-          attemptOrder.push(...await getLiveFreeFallbackModels(apiKey, attemptOrder));
+          attemptOrder.push(...await getLiveFreeFallbackModels(apiKey, attemptOrder, containsImage));
         }
       }
     }
@@ -574,8 +586,10 @@ export async function POST(req: Request) {
       const errorMsg =
         lastError?.status === 402
           ? 'The selected model requires credits. Please switch to a free model (e.g. Gemini 2.0 Flash Free) to continue without credits.'
-          : lastError?.message ||
-            'OpenRouter is temporarily unavailable. Please try again in a moment, or switch to a free model.';
+          : lastError?.status === 404
+            ? 'The selected model is currently unavailable on OpenRouter. Please try again in a moment.'
+            : lastError?.message ||
+              'OpenRouter is temporarily unavailable. Please try again in a moment, or switch to a free model.';
       return new Response(
         JSON.stringify({
           error: errorMsg,
@@ -635,7 +649,7 @@ export async function POST(req: Request) {
           if (candidateIndex >= attemptOrder.length) {
             if (liveFallbacksLoaded) return null;
             liveFallbacksLoaded = true;
-            const liveModels = await getLiveFreeFallbackModels(apiKey, attemptOrder);
+            const liveModels = await getLiveFreeFallbackModels(apiKey, attemptOrder, containsImage);
             attemptOrder.push(...liveModels);
             if (candidateIndex >= attemptOrder.length) return null;
           }

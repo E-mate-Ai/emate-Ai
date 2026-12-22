@@ -248,9 +248,15 @@ function stripEphemeral(m: ChatMessage): ChatMessage {
   const copy = { ...m };
   delete copy.images;
   if (copy.attachments) {
-    // Object URLs expire after reload and data URLs can overwhelm localStorage.
-    // Keep names and extracted text so the transcript still has useful context.
-    copy.attachments = copy.attachments.map(({ data: _data, ...attachment }) => attachment);
+    // Object URLs expire after reload and huge base64 blobs can overwhelm localStorage.
+    // Keep compact image data URLs so uploaded image thumbnails remain visible in chat.
+    copy.attachments = copy.attachments.map((attachment) => {
+      const data = typeof attachment.data === 'string' ? attachment.data : '';
+      const isCompactImagePreview = data.startsWith('data:image/') && data.length <= 300_000;
+      if (isCompactImagePreview) return attachment;
+      const { data: _data, ...rest } = attachment;
+      return rest;
+    });
   }
   return copy;
 }

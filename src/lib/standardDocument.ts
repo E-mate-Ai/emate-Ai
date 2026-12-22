@@ -105,6 +105,85 @@ export function detectDocumentTemplate(title: string, markdown: string): Documen
   return 'executive';
 }
 
+const LATEX_SYMBOL_MAP: Record<string, string> = {
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε',
+  zeta: 'ζ', eta: 'η', theta: 'θ', vartheta: 'θ', iota: 'ι', kappa: 'κ',
+  lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ',
+  tau: 'τ', upsilon: 'υ', phi: 'φ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
+  Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π',
+  Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
+  ell: 'ℓ', infty: '∞', partial: '∂', nabla: '∇',
+  sum: '∑', prod: '∏', int: '∫', sqrt: '√',
+  cdot: '·', times: '×', div: '÷', pm: '±', mp: '∓',
+  le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠',
+  approx: '≈', equiv: '≡', propto: '∝', sim: '∼',
+  in: '∈', notin: '∉', subset: '⊂', subseteq: '⊆', cup: '∪', cap: '∩',
+  forall: '∀', exists: '∃', rightarrow: '→', to: '→', leftarrow: '←',
+  Rightarrow: '⇒', Leftarrow: '⇐', leftrightarrow: '↔', Leftrightarrow: '⇔',
+  arg: 'arg', min: 'min', max: 'max', log: 'log', ln: 'ln', exp: 'exp',
+  sin: 'sin', cos: 'cos', tan: 'tan', lim: 'lim',
+};
+
+const CALLIGRAPHIC_MAP: Record<string, string> = {
+  L: 'ℒ', D: '𝒟', N: '𝒩', R: 'ℝ', Z: 'ℤ', Q: 'ℚ', C: 'ℂ', E: '𝔼', P: 'ℙ',
+};
+
+/** Converts common LaTeX math syntax into clean, readable Unicode math. */
+export function formatLatexToUnicode(input: string): string {
+  let out = input
+    .replace(/\\\[|\\\]|\\\(|\\\)/g, '')
+    .replace(/\$\$/g, '')
+    .trim();
+
+  // \frac{a}{b} -> a/b (or (a)/(b) when complex)
+  for (let pass = 0; pass < 3; pass++) {
+    out = out.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, (_m, num: string, den: string) => {
+      const n = num.trim();
+      const d = den.trim();
+      const fmtN = /[+\-\s]/.test(n) ? `(${n})` : n;
+      const fmtD = /[+\-\s]/.test(d) ? `(${d})` : d;
+      return `${fmtN}/${fmtD}`;
+    });
+  }
+
+  // \mathcal{L}, \mathbb{R}, \mathbf{x}, \text{foo}, \mathrm{foo}
+  out = out
+    .replace(/\\(?:mathcal|mathbb)\{([A-Z])\}/g, (_m, ch: string) => CALLIGRAPHIC_MAP[ch] || ch)
+    .replace(/\\(?:text|mathrm|mathbf|mathit|operatorname)\{([^{}]+)\}/g, '$1');
+
+  // \sqrt{x} -> √(x)
+  out = out.replace(/\\sqrt\{([^{}]+)\}/g, '√($1)');
+
+  // \arg\min -> arg min, \arg\max -> arg max
+  out = out.replace(/\\arg\s*\\(min|max)/g, 'arg $1');
+
+  // Replace known LaTeX commands with Unicode symbols
+  out = out.replace(/\\([A-Za-z]+)/g, (_m, cmd: string) => LATEX_SYMBOL_MAP[cmd] ?? cmd);
+
+  // Clean ^{...} and _{...}
+  out = out
+    .replace(/\^\{([^{}]+)\}/g, '^$1')
+    .replace(/_\{([^{}]+)\}/g, '_$1')
+    .replace(/\\[,;!]/g, ' ')
+    .replace(/\\ /g, ' ')
+    .replace(/\{|\}/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  return out;
+}
+
+/** Converts inline \( ... \) and \[ ... \] math expressions inside prose to readable Unicode. */
+export function normalizeInlineLatex(text: string): string {
+  return text
+    .replace(/\\\(([\s\S]+?)\\\)/g, (_m, inner: string) => formatLatexToUnicode(inner))
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_m, inner: string) => formatLatexToUnicode(inner))
+    .replace(/\\\]/g, '')
+    .replace(/\\\[/g, '')
+    .replace(/\\\)/g, '')
+    .replace(/\\\(/g, '');
+}
+
 /** Parses markdown into structured document blocks. */
 export function parseMarkdownDocument(markdown: string, fallbackTitle = 'Executive Document'): ParsedDocument {
   const rawLines = markdown.split(/\r?\n/);
@@ -184,18 +263,41 @@ export function parseMarkdownDocument(markdown: string, fallbackTitle = 'Executi
       continue;
     }
 
-    // Math Equation ($$...$$  or formula ending with (1) numbering)
-    if (line.startsWith('$$') || (line.includes('=') && /\(\d+\)$/.test(line)) || line.startsWith('\\[')) {
-      let formula = line;
+    // Math Equation ($$...$$, \[...\], multi-line, or trailing \] / numbering)
+    if (
+      line.startsWith('$$') ||
+      line.startsWith('\\[') ||
+      /\\\]$/.test(line) ||
+      (line.includes('=') && /\(\d+\)$/.test(line))
+    ) {
+      let formulaLines: string[] = [line];
+      const isMultiLineDollar = line.startsWith('$$') && !line.slice(2).includes('$$');
+      const isMultiLineBracket = line.startsWith('\\[') && !line.includes('\\]');
+
+      if (isMultiLineDollar || isMultiLineBracket) {
+        i++;
+        while (i < rawLines.length) {
+          const nextLine = rawLines[i].trim();
+          formulaLines.push(nextLine);
+          i++;
+          if (isMultiLineDollar && nextLine.includes('$$')) break;
+          if (isMultiLineBracket && nextLine.includes('\\]')) break;
+        }
+      } else {
+        i++;
+      }
+
+      let formula = formulaLines.join(' ').trim();
       let eqNum: string | undefined = undefined;
-      const numMatch = line.match(/\((\d+)\)$/);
+      const numMatch = formula.match(/\((\d+)\)$/);
       if (numMatch) {
         eqNum = numMatch[1];
-        formula = line.replace(/\s*\(\d+\)$/, '').trim();
+        formula = formula.replace(/\s*\(\d+\)$/, '').trim();
       }
-      formula = formula.replace(/^\$\$|\$\$$/g, '').replace(/^\\\[|\\\]$/g, '').trim();
-      blocks.push({ type: 'equation', formula, number: eqNum });
-      i++;
+      formula = formatLatexToUnicode(formula);
+      if (formula) {
+        blocks.push({ type: 'equation', formula, number: eqNum });
+      }
       continue;
     }
 
@@ -359,8 +461,9 @@ export function parseInlineRuns(
   options: { font?: string; size?: number; color?: string } = {}
 ): TextRun[] {
   const { font = 'Calibri', size = 22, color = '1E293B' } = options;
+  const cleanedText = normalizeInlineLatex(text);
   const regex = /(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|`[^`]+`)/g;
-  const parts = text.split(regex);
+  const parts = cleanedText.split(regex);
   const runs: TextRun[] = [];
 
   for (const part of parts) {

@@ -36,7 +36,12 @@ import {
   type PresentationTheme,
   type PresentationThemeStyle,
 } from '@/lib/presentationCover';
-import { parseMarkdownDocument, type MarkdownBlock } from '@/lib/standardDocument';
+import {
+  parseMarkdownDocument,
+  formatLatexToUnicode,
+  normalizeInlineLatex,
+  type MarkdownBlock,
+} from '@/lib/standardDocument';
 import type { GeneratedDocument } from './DocumentGenerationCard';
 
 interface DocumentLivePreviewModalProps {
@@ -366,6 +371,8 @@ function estimateBlockHeight(block: MarkdownBlock): number {
       return 48;
     case 'h3':
       return 36;
+    case 'equation':
+      return 58;
     case 'bullet-list':
     case 'ordered-list':
       return Math.max(26, block.items.length * 24);
@@ -373,8 +380,13 @@ function estimateBlockHeight(block: MarkdownBlock): number {
       return 42 + block.data.rows.length * 28;
     case 'callout':
       return Math.max(56, Math.ceil(block.text.length / 85) * 22 + 28);
+    case 'blockquote':
+      return Math.max(36, Math.ceil(block.text.length / 85) * 22 + 18);
     case 'code-block':
       return 46 + (block.code.split('\n').length || 1) * 18;
+    case 'two-column-row':
+    case 'contact-bar':
+      return 28;
     case 'divider':
       return 24;
     case 'paragraph':
@@ -383,6 +395,10 @@ function estimateBlockHeight(block: MarkdownBlock): number {
         ? Math.max(24, Math.ceil((block as any).text.length / 85) * 20)
         : 26;
   }
+}
+
+function isHeadingBlock(block: MarkdownBlock): boolean {
+  return block.type === 'h1' || block.type === 'h2' || block.type === 'h3';
 }
 
 function paginateDocumentBlocks(blocks: MarkdownBlock[]): MarkdownBlock[][] {
@@ -397,8 +413,13 @@ function paginateDocumentBlocks(blocks: MarkdownBlock[]): MarkdownBlock[][] {
     const block = blocks[i];
     const budget = pages.length === 0 ? PAGE1_BUDGET : RUNNING_BUDGET;
     const h = estimateBlockHeight(block);
+    const nextBlock = blocks[i + 1];
+    // Keep headings with their following content so headings aren't orphaned at page bottom.
+    const requiredHeight = isHeadingBlock(block) && nextBlock
+      ? h + Math.min(estimateBlockHeight(nextBlock), 180)
+      : h;
 
-    if (currentHeight + h > budget && currentPage.length > 0) {
+    if (currentHeight + requiredHeight > budget && currentPage.length > 0) {
       pages.push(currentPage);
       currentPage = [block];
       currentHeight = h;
@@ -416,8 +437,9 @@ function paginateDocumentBlocks(blocks: MarkdownBlock[]): MarkdownBlock[][] {
 }
 
 function renderInlineContent(text: string, isDark: boolean): React.ReactNode {
+  const normalized = normalizeInlineLatex(text);
   const regex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
-  const parts = text.split(regex);
+  const parts = normalized.split(regex);
 
   return parts.map((part, idx) => {
     if (!part) return null;
@@ -461,11 +483,33 @@ export default function DocumentLivePreviewModal({
   inline = false,
 }: DocumentLivePreviewModalProps) {
   const [isExporting, setIsExporting] = useState(false);
+  const [driveConnected, setDriveConnected] = useState(false);
+  const [driveConfigured, setDriveConfigured] = useState<boolean | null>(null);
+  const [driveSyncState, setDriveSyncState] = useState<'idle' | 'authorizing' | 'saving' | 'saved'>('idle');
   const [zoomLevel, setZoomLevel] = useState<number>(46);
   const [isZoomMenuOpen, setIsZoomMenuOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const isDark = theme === 'dark';
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  // Check real-time Google Drive connection status when preview opens
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    fetch('/api/auth/google-drive/status', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setDriveConfigured(Boolean(data.configured));
+        setDriveConnected(Boolean(data.connected));
+      })
+      .catch(() => {
+        if (!cancelled) setDriveConfigured(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   const isPptx = doc?.format === 'pptx';
 
@@ -529,30 +573,168 @@ export default function DocumentLivePreviewModal({
     }
   };
 
+  const requestDriveAuthorization = (): Promise<boolean> => {
+    return new Promise((resolve) => {
+      setDriveSyncState('authorizing');
+      const popup = window.open(
+        '/api/auth/google-drive/connect',
+        'emate-google-drive-auth',
+        'width=520,height=640,menubar=no,toolbar=no,location=no,status=no'
+      );
+
+      if (!popup) {
+        toast.error('Popup was blocked. Please allow popups for this site to connect Google Drive.');
+        setDriveSyncState('idle');
+        resolve(false);
+        return;
+      }
+
+      let settled = false;
+      const cleanup = () => {
+        window.removeEventListener('message', onMessage);
+        window.clearInterval(closeCheck);
+      };
+
+      const onMessage = (event: MessageEvent) => {
+        if (event.origin !== window.location.origin) return;
+        if (event.data?.type !== 'emate-google-drive-connected') return;
+        settled = true;
+        cleanup();
+        if (event.data.connected) {
+          setDriveConnected(true);
+          resolve(true);
+        } else {
+          toast.error(event.data.error || 'Google Drive access was not granted.');
+          setDriveSyncState('idle');
+          resolve(false);
+        }
+      };
+
+      const closeCheck = window.setInterval(() => {
+        if (popup.closed && !settled) {
+          settled = true;
+          cleanup();
+          setDriveSyncState('idle');
+          resolve(false);
+        }
+      }, 400);
+
+      window.addEventListener('message', onMessage);
+    });
+  };
+
   const handleGoogleDrive = async () => {
-    if (isExporting) return;
+    if (isExporting || !doc) return;
     setIsExporting(true);
 
+    const toastId = toast.loading('Connecting to Google Drive…');
+
     try {
-      if (isPptx) {
-        toast.info('Preparing presentation for Google Drive / Google Slides…');
-        const blob = await exportToPptx(doc.title, doc.content, activeThemeId);
-        downloadFile(blob, `${safeTitle}.pptx`);
-        window.open('https://slides.new', '_blank');
-        toast.success('Downloaded .pptx! Opening Google Slides so you can import or drag-and-drop.', {
-          duration: 5000,
-        });
-      } else {
-        toast.info('Preparing document for Google Drive / Google Docs…');
-        const blob = await exportToDocx(doc.title, doc.content);
-        downloadFile(blob, `${safeTitle}.docx`);
-        window.open('https://docs.new', '_blank');
-        toast.success('Downloaded .docx! Opening Google Docs in a new tab.', {
-          duration: 5000,
-        });
+      // 1. Check live Google Drive connection status
+      let configured = driveConfigured;
+      let connected = driveConnected;
+      try {
+        const statusRes = await fetch('/api/auth/google-drive/status', { cache: 'no-store' });
+        if (statusRes.ok) {
+          const status = await statusRes.json();
+          configured = Boolean(status.configured);
+          connected = Boolean(status.connected);
+          setDriveConfigured(configured);
+          setDriveConnected(connected);
+        }
+      } catch {
+        // Keep cached state if status check fails momentarily
       }
+
+      // 2. Graceful fallback if server OAuth credentials are not set yet
+      if (configured === false) {
+        toast.loading(isPptx ? 'Preparing presentation…' : 'Preparing document…', { id: toastId });
+        const blob = isPptx
+          ? await exportToPptx(doc.title, doc.content, activeThemeId)
+          : await exportToDocx(doc.title, doc.content);
+        downloadFile(blob, `${safeTitle}.${isPptx ? 'pptx' : 'docx'}`);
+        window.open(isPptx ? 'https://slides.new' : 'https://docs.new', '_blank');
+        toast.info(
+          'Downloaded file & opened Google ' +
+            (isPptx ? 'Slides' : 'Docs') +
+            '. Add GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET for one-click Drive sync.',
+          { id: toastId, duration: 6000 }
+        );
+        return;
+      }
+
+      // 3. Request Google Drive access permission if not yet connected
+      if (!connected) {
+        toast.loading('Waiting for Google Drive permission…', { id: toastId });
+        const granted = await requestDriveAuthorization();
+        if (!granted) {
+          toast.dismiss(toastId);
+          return;
+        }
+      }
+
+      // 4. Generate file binary and upload in real time directly to Google Drive
+      setDriveSyncState('saving');
+      toast.loading(isPptx ? 'Generating presentation…' : 'Generating document…', { id: toastId });
+      const blob = isPptx
+        ? await exportToPptx(doc.title, doc.content, activeThemeId)
+        : await exportToDocx(doc.title, doc.content);
+
+      const upload = async () => {
+        const formData = new FormData();
+        formData.append('file', blob, `${safeTitle}.${isPptx ? 'pptx' : 'docx'}`);
+        formData.append('title', doc.title || (isPptx ? 'Presentation' : 'Document'));
+        formData.append('format', isPptx ? 'pptx' : 'docx');
+        return fetch('/api/google-drive/upload', {
+          method: 'POST',
+          body: formData,
+        });
+      };
+
+      toast.loading('Saving directly to Google Drive…', { id: toastId });
+      let uploadRes = await upload();
+
+      // Re-prompt permission automatically if token expired or was revoked
+      if (uploadRes.status === 401) {
+        setDriveConnected(false);
+        toast.loading('Reconnecting Google Drive…', { id: toastId });
+        const regranted = await requestDriveAuthorization();
+        if (!regranted) {
+          toast.dismiss(toastId);
+          return;
+        }
+        setDriveSyncState('saving');
+        toast.loading('Saving directly to Google Drive…', { id: toastId });
+        uploadRes = await upload();
+      }
+
+      if (!uploadRes.ok) {
+        const errData = await uploadRes.json().catch(() => ({}));
+        throw new Error(errData.error || `Google Drive upload failed (${uploadRes.status})`);
+      }
+
+      const saved = (await uploadRes.json()) as { id: string; name: string; webViewLink: string };
+      setDriveSyncState('saved');
+      toast.success(
+        isPptx ? 'Saved to Google Drive as Google Slides!' : 'Saved to Google Drive as Google Doc!',
+        {
+          id: toastId,
+          duration: 6000,
+          action: {
+            label: 'Open',
+            onClick: () => window.open(saved.webViewLink, '_blank', 'noopener,noreferrer'),
+          },
+        }
+      );
+
+      if (saved.webViewLink) {
+        window.open(saved.webViewLink, '_blank', 'noopener,noreferrer');
+      }
+
+      window.setTimeout(() => setDriveSyncState('idle'), 3000);
     } catch (err: any) {
-      toast.error(`Failed to export for Google Drive: ${err?.message || 'Export error'}`);
+      setDriveSyncState('idle');
+      toast.error(`Google Drive save failed: ${err?.message || 'Upload error'}`, { id: toastId });
     } finally {
       setIsExporting(false);
     }
@@ -677,15 +859,34 @@ export default function DocumentLivePreviewModal({
               type="button"
               onClick={handleGoogleDrive}
               disabled={isExporting}
-              className={`p-1.5 sm:p-2 rounded-lg transition-all cursor-pointer flex items-center justify-center ${
+              className={`relative p-1.5 sm:p-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
                 isDark
                   ? 'hover:bg-zinc-800/80 active:bg-zinc-700'
                   : 'hover:bg-zinc-100 active:bg-zinc-200'
               }`}
-              title={isPptx ? 'Save to Google Drive / Open in Google Slides' : 'Save to Google Drive / Open in Google Docs'}
+              title={
+                driveConnected
+                  ? isPptx
+                    ? 'Save directly to Google Drive (Slides)'
+                    : 'Save directly to Google Drive (Docs)'
+                  : 'Connect Google Drive & save directly'
+              }
               aria-label="Google Drive"
             >
-              <GoogleDriveLogo className="w-[18px] h-[18px]" />
+              {driveSyncState === 'authorizing' || driveSyncState === 'saving' ? (
+                <Loader2 size={17} className="animate-spin text-blue-500" />
+              ) : (
+                <GoogleDriveLogo className="w-[18px] h-[18px]" />
+              )}
+              {driveConnected && driveSyncState === 'idle' && (
+                <span
+                  className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-zinc-900 absolute top-1 right-1"
+                  aria-label="Google Drive connected"
+                />
+              )}
+              {driveSyncState === 'saved' && (
+                <span className="text-[10px] font-semibold text-emerald-500 hidden sm:inline">Saved</span>
+              )}
             </button>
 
             {/* Download Icon */}
@@ -1056,9 +1257,196 @@ export default function DocumentLivePreviewModal({
                               if (block.type === 'callout') {
                                 return (
                                   <div key={blockIdx} style={{ margin: '8px 0', padding: '12px 16px', background: '#f0f9ff', borderLeft: '4px solid #0284c7', borderRadius: '4px', fontSize: '12.5px', color: '#0c4a6e', lineHeight: 1.6 }}>
-                                    {block.text}
+                                    {renderInlineContent(block.text, false)}
                                   </div>
                                 );
+                              }
+                              if (block.type === 'equation') {
+                                return (
+                                  <div
+                                    key={blockIdx}
+                                    style={{
+                                      margin: '10px 0',
+                                      padding: '12px 16px',
+                                      background: '#f8fafc',
+                                      border: '1px solid #e2e8f0',
+                                      borderRadius: '6px',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'space-between',
+                                      gap: '12px',
+                                    }}
+                                  >
+                                    <span
+                                      style={{
+                                        flex: 1,
+                                        textAlign: 'center',
+                                        fontFamily: "'Cambria Math', 'Georgia', 'Times New Roman', serif",
+                                        fontStyle: 'italic',
+                                        fontSize: '14.5px',
+                                        color: '#0f172a',
+                                        letterSpacing: '0.01em',
+                                      }}
+                                    >
+                                      {formatLatexToUnicode(block.formula)}
+                                    </span>
+                                    {block.number && (
+                                      <span style={{ fontSize: '12px', color: '#64748b', fontFamily: pageFont, flexShrink: 0 }}>
+                                        ({block.number})
+                                      </span>
+                                    )}
+                                  </div>
+                                );
+                              }
+                              if (block.type === 'code-block') {
+                                return (
+                                  <div
+                                    key={blockIdx}
+                                    style={{
+                                      margin: '8px 0',
+                                      background: '#f8fafc',
+                                      border: '1px solid #e2e8f0',
+                                      borderLeft: '3.5px solid #0f2744',
+                                      borderRadius: '6px',
+                                      overflow: 'hidden',
+                                    }}
+                                  >
+                                    {block.language && (
+                                      <div
+                                        style={{
+                                          padding: '4px 12px',
+                                          fontSize: '10px',
+                                          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                                          textTransform: 'uppercase',
+                                          letterSpacing: '0.06em',
+                                          color: '#64748b',
+                                          borderBottom: '1px solid #e2e8f0',
+                                          background: '#f1f5f9',
+                                        }}
+                                      >
+                                        {block.language}
+                                      </div>
+                                    )}
+                                    <pre
+                                      style={{
+                                        margin: 0,
+                                        padding: '12px 14px',
+                                        fontSize: '11.5px',
+                                        lineHeight: 1.55,
+                                        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+                                        color: '#0f172a',
+                                        whiteSpace: 'pre-wrap',
+                                        wordBreak: 'break-word',
+                                      }}
+                                    >
+                                      {block.code}
+                                    </pre>
+                                  </div>
+                                );
+                              }
+                              if (block.type === 'table') {
+                                return (
+                                  <div key={blockIdx} style={{ margin: '8px 0', overflowX: 'auto' }}>
+                                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', fontFamily: pageFont }}>
+                                      <thead>
+                                        <tr>
+                                          {block.data.headers.map((header, hi) => (
+                                            <th
+                                              key={hi}
+                                              style={{
+                                                padding: '8px 10px',
+                                                textAlign: 'left',
+                                                fontWeight: 600,
+                                                background: '#0f2744',
+                                                color: '#ffffff',
+                                                border: '1px solid #0f2744',
+                                              }}
+                                            >
+                                              {renderInlineContent(header, false)}
+                                            </th>
+                                          ))}
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {block.data.rows.map((row, ri) => (
+                                          <tr key={ri} style={{ background: ri % 2 === 1 ? '#f8fafc' : '#ffffff' }}>
+                                            {row.map((cell, ci) => (
+                                              <td
+                                                key={ci}
+                                                style={{
+                                                  padding: '7px 10px',
+                                                  border: '1px solid #cbd5e1',
+                                                  color: '#1e293b',
+                                                  lineHeight: 1.5,
+                                                }}
+                                              >
+                                                {renderInlineContent(cell, false)}
+                                              </td>
+                                            ))}
+                                          </tr>
+                                        ))}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                );
+                              }
+                              if (block.type === 'blockquote') {
+                                return (
+                                  <blockquote
+                                    key={blockIdx}
+                                    style={{
+                                      margin: '6px 0',
+                                      padding: '8px 14px',
+                                      borderLeft: '3px solid #2563eb',
+                                      background: '#f8fafc',
+                                      color: '#334155',
+                                      fontSize: '12.5px',
+                                      lineHeight: 1.65,
+                                      fontStyle: 'italic',
+                                    }}
+                                  >
+                                    {renderInlineContent(block.text, false)}
+                                  </blockquote>
+                                );
+                              }
+                              if (block.type === 'two-column-row') {
+                                return (
+                                  <div
+                                    key={blockIdx}
+                                    style={{
+                                      display: 'flex',
+                                      justifyContent: 'space-between',
+                                      alignItems: 'baseline',
+                                      gap: '12px',
+                                      fontSize: '12.5px',
+                                      color: '#0f172a',
+                                      fontWeight: block.isBold ? 600 : 400,
+                                      fontStyle: block.isItalic ? 'italic' : 'normal',
+                                    }}
+                                  >
+                                    <span>{renderInlineContent(block.left, false)}</span>
+                                    <span style={{ color: '#475569', flexShrink: 0 }}>{renderInlineContent(block.right, false)}</span>
+                                  </div>
+                                );
+                              }
+                              if (block.type === 'contact-bar') {
+                                return (
+                                  <div
+                                    key={blockIdx}
+                                    style={{
+                                      fontSize: '11.5px',
+                                      color: '#475569',
+                                      borderBottom: '1px solid #cbd5e1',
+                                      paddingBottom: '6px',
+                                      marginBottom: '4px',
+                                    }}
+                                  >
+                                    {block.items.join('  |  ')}
+                                  </div>
+                                );
+                              }
+                              if (block.type === 'divider') {
+                                return <hr key={blockIdx} style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '10px 0' }} />;
                               }
                               if (block.type === 'paragraph') {
                                 return (
