@@ -12,6 +12,7 @@ import type { MCQSubmission } from '@/lib/agents/types';
 import type { MCQQuiz } from '@/lib/agents/types';
 import InlineMCQQuiz from './InlineMCQQuiz';
 import InlineFlashcards from './InlineFlashcards';
+import { formatLatexToUnicode, normalizeInlineLatex } from '@/lib/standardDocument';
 
 const GeneratedImageCard = dynamic(() => import('@/components/GeneratedImageCard'), {
   ssr: false,
@@ -198,8 +199,19 @@ function normalizeAssistantMarkdown(raw: string): string {
         continue;
       }
 
-      // Split prose glued directly onto a heading with no space (e.g. "## What's happeningThe upstream...")
-      const gluedProseHeadingMatch = partTrimmed.match(/^(#{1,6}\s+[A-Za-z0-9'’\s]{3,45}?[a-z?!:])([A-Z][a-z]{2,}\s.*)$/);
+      // Split known section headings glued directly onto body text (even if body starts with "e-Mate", "A ", "It ", etc.)
+      const knownHeadingGlued = partTrimmed.match(
+        /^(#{1,6}\s+(?:What it is|Real[- ]world examples?|How it works|Main applications?|Advantages(?: and limitations)?|Limitations|Exam[- ]ready answer|Key takeaways?|What['’]s happening|How to fix it|Overview|Summary|Definition|Examples?|Key points?|Conclusion|Introduction|Applications?))\s*(.+)$/i
+      );
+      if (knownHeadingGlued && knownHeadingGlued[2].trim()) {
+        cleaned.push(knownHeadingGlued[1].trim());
+        cleaned.push('');
+        cleaned.push(knownHeadingGlued[2].trim());
+        continue;
+      }
+
+      // Split prose glued directly onto a heading with no space (e.g. "## What's happeningThe upstream...", "## How it worksIt processes...")
+      const gluedProseHeadingMatch = partTrimmed.match(/^(#{1,6}\s+[A-Za-z0-9'’\-,\s]{3,55}?[a-z?!:])([A-Z][A-Za-z0-9\-]*\s.*)$/);
       if (gluedProseHeadingMatch) {
         cleaned.push(gluedProseHeadingMatch[1].trim());
         cleaned.push('');
@@ -446,6 +458,20 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
     if (headingMatch) {
       const level = headingMatch[1].length;
       const headingText = headingMatch[2].replace(/\s+#+$/, '').replace(/\*+$/, '').trim();
+      // Guardrail: if the model forgot a newline and emitted a full paragraph as a heading (> 100 chars),
+      // render it as body text instead of bolding the entire paragraph.
+      if (headingText.length > 100) {
+        result.push(
+          <p
+            key={`p-h-${i}`}
+            className="text-[13px] sm:text-sm leading-[1.7]"
+            style={{ color: isDark ? '#d4d4d8' : '#27272a' }}
+            dangerouslySetInnerHTML={{ __html: formatInline(headingText, theme) }}
+          />
+        );
+        i++;
+        continue;
+      }
       if (level <= 2) {
         result.push(
           <h2
@@ -564,15 +590,44 @@ function formatInline(text: string, theme: 'light' | 'dark' = 'dark'): string {
   const chipBg = isDark ? 'rgba(138,162,255,0.10)' : 'rgba(31,81,255,0.06)';
   const chipBorder = isDark ? 'rgba(138,162,255,0.18)' : 'rgba(31,81,255,0.12)';
 
-  // 1. Extract inline code spans first so asterisks/underscores inside code are untouched.
-  const codeSpans: string[] = [];
-  let formatted = text.replace(/`([^`]+)`/g, (_match, code: string) => {
-    const token = `\u0000CODE${codeSpans.length}\u0000`;
-    codeSpans.push(
-      `<code style="padding:2px 6px;border-radius:4px;font-size:0.75rem;font-family:monospace;background:${codeBg};color:${codeColor}">${escapeHtml(code)}</code>`
-    );
+  // 1. Extract inline code spans first so asterisks/underscores/dollars inside code are untouched.
+  const protectedSpans: string[] = [];
+  const protect = (html: string): string => {
+    const token = `\u0000SPAN${protectedSpans.length}\u0000`;
+    protectedSpans.push(html);
     return token;
-  });
+  };
+
+  let formatted = text.replace(/`([^`]+)`/g, (_match, code: string) =>
+    protect(
+      `<code style="padding:2px 6px;border-radius:4px;font-size:0.75rem;font-family:monospace;background:${codeBg};color:${codeColor}">${escapeHtml(code)}</code>`
+    )
+  );
+
+  // 1b. Convert inline/block LaTeX math ($...$, $$...$$, \(...\), \[...\]) to readable Unicode math
+  //     and protect it so subscripts (_) and superscripts/operators don't trigger markdown italic/bold.
+  const mathStyle = `font-family:'Cambria Math','Georgia','Times New Roman',serif;font-style:italic;padding:0 2px;`;
+  formatted = formatted
+    .replace(/\$\$([^$\n]+?)\$\$/g, (_m, expr: string) =>
+      protect(`<span style="${mathStyle}">${escapeHtml(formatLatexToUnicode(expr))}</span>`)
+    )
+    .replace(/\\\(([\s\S]+?)\\\)/g, (_m, expr: string) =>
+      protect(`<span style="${mathStyle}">${escapeHtml(formatLatexToUnicode(expr))}</span>`)
+    )
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_m, expr: string) =>
+      protect(`<span style="${mathStyle}">${escapeHtml(formatLatexToUnicode(expr))}</span>`)
+    )
+    .replace(/\$([^\s$][^$\n]*?[^\s$])\$/g, (match, expr: string) => {
+      // Avoid converting plain currency pairs like "$50 and $100"
+      if (/\s(?:and|or|to)\s/i.test(expr) && !/[\\^_=+\-*/]/.test(expr)) return match;
+      return protect(`<span style="${mathStyle}">${escapeHtml(formatLatexToUnicode(expr))}</span>`);
+    })
+    .replace(/\$([A-Za-z0-9])\$/g, (_m, expr: string) =>
+      protect(`<span style="${mathStyle}">${escapeHtml(expr)}</span>`)
+    );
+
+  // Normalize any stray lone LaTeX delimiters that weren't paired
+  formatted = normalizeInlineLatex(formatted);
 
   // 2. Escape remaining raw HTML so model text like <T> or <tag> never breaks layout.
   formatted = escapeHtml(formatted);
@@ -611,9 +666,9 @@ function formatInline(text: string, theme: 'light' | 'dark' = 'dark'): string {
   // 4. Strip any leftover unmatched formatting markers (e.g. dangling ** or """ during streaming).
   formatted = formatted.replace(/\*{2,}/g, '').replace(/(?:&quot;){3,}/g, '');
 
-  // 5. Restore protected inline code spans.
-  formatted = formatted.replace(/\u0000CODE(\d+)\u0000/g, (_match, index: string) => {
-    return codeSpans[Number(index)] ?? '';
+  // 5. Restore protected inline code and math spans.
+  formatted = formatted.replace(/\u0000SPAN(\d+)\u0000/g, (_match, index: string) => {
+    return protectedSpans[Number(index)] ?? '';
   });
 
   return formatted;
