@@ -199,23 +199,31 @@ function normalizeAssistantMarkdown(raw: string): string {
         continue;
       }
 
-      // Split known section headings glued directly onto body text (even if body starts with "e-Mate", "A ", "It ", etc.)
-      const knownHeadingGlued = partTrimmed.match(
-        /^(#{1,6}\s+(?:What it is|Real[- ]world examples?|How it works|Main applications?|Advantages(?: and limitations)?|Limitations|Exam[- ]ready answer|Key takeaways?|What['’]s happening|How to fix it|Overview|Summary|Definition|Examples?|Key points?|Conclusion|Introduction|Applications?))\s*(.+)$/i
-      );
-      if (knownHeadingGlued && knownHeadingGlued[2].trim()) {
-        cleaned.push(knownHeadingGlued[1].trim());
+      // Split known section headings glued directly onto body text (even if body starts with "e-Mate", "A ", "It ",
+      // or uses a Unicode hyphen like "Real‑world" or omits the leading "##")
+      const knownHeadingNames =
+        '(?:What it is|Real[-‑–— ]world examples?|How it works|Main applications?|Advantages(?: and limitations)?|Limitations|Exam[-‑–— ]ready answer|Key takeaways?|What[\'’]s happening|How to fix it|Overview|Summary|Definition|Examples?|Key points?|Conclusion|Introduction|Applications?)';
+      const knownHeadingWithHashes = partTrimmed.match(new RegExp(`^(#{1,6}\\s+${knownHeadingNames})\\s*[:\\-–—]?\\s*(.+)$`, 'i'));
+      if (knownHeadingWithHashes && knownHeadingWithHashes[2].trim()) {
+        cleaned.push(knownHeadingWithHashes[1].trim());
         cleaned.push('');
-        cleaned.push(knownHeadingGlued[2].trim());
+        cleaned.push(knownHeadingWithHashes[2].trim().replace(/([a-z0-9])\.([A-Z][a-z])/g, '$1. $2'));
+        continue;
+      }
+      const knownHeadingBare = partTrimmed.match(new RegExp(`^(${knownHeadingNames})\\s*[:\\-–—]?\\s*([A-Z].+|e-Mate\\b.+)$`));
+      if (knownHeadingBare && knownHeadingBare[2].trim().length > 12) {
+        cleaned.push(`## ${knownHeadingBare[1].trim()}`);
+        cleaned.push('');
+        cleaned.push(knownHeadingBare[2].trim().replace(/([a-z0-9])\.([A-Z][a-z])/g, '$1. $2'));
         continue;
       }
 
       // Split prose glued directly onto a heading with no space (e.g. "## What's happeningThe upstream...", "## How it worksIt processes...")
-      const gluedProseHeadingMatch = partTrimmed.match(/^(#{1,6}\s+[A-Za-z0-9'’\-,\s]{3,55}?[a-z?!:])([A-Z][A-Za-z0-9\-]*\s.*)$/);
+      const gluedProseHeadingMatch = partTrimmed.match(/^(#{1,6}\s+[A-Za-z0-9'’\-‑–—,\s]{3,55}?[a-z?!:])([A-Z][A-Za-z0-9\-]*\s.*)$/);
       if (gluedProseHeadingMatch) {
         cleaned.push(gluedProseHeadingMatch[1].trim());
         cleaned.push('');
-        cleaned.push(gluedProseHeadingMatch[2].trim());
+        cleaned.push(gluedProseHeadingMatch[2].trim().replace(/([a-z0-9])\.([A-Z][a-z])/g, '$1. $2'));
         continue;
       }
 
@@ -235,7 +243,8 @@ function normalizeAssistantMarkdown(raw: string): string {
         continue;
       }
 
-      cleaned.push(part);
+      // Add a clean space when a sentence period is glued straight to the next sentence ("triangle.Another" -> "triangle. Another")
+      cleaned.push(part.replace(/([a-z0-9])\.([A-Z][a-z])/g, '$1. $2'));
     }
   }
 
@@ -604,27 +613,28 @@ function formatInline(text: string, theme: 'light' | 'dark' = 'dark'): string {
     )
   );
 
-  // 1b. Convert inline/block LaTeX math ($...$, $$...$$, \(...\), \[...\]) to readable Unicode math
-  //     and protect it so subscripts (_) and superscripts/operators don't trigger markdown italic/bold.
-  const mathStyle = `font-family:'Cambria Math','Georgia','Times New Roman',serif;font-style:italic;padding:0 2px;`;
+  // 1b. Convert inline/block LaTeX math ($...$, $$...$$, \(...\), \[...\]) to clean HTML math
+  //     with real <sup>/<sub> tags so "a^2" -> "a²" and "6CO_2" -> "6CO₂", then protect it from markdown regexes.
+  const mathStyle = `font-family:'Cambria Math','Georgia','Times New Roman',serif;padding:0 2px;`;
+  const renderMathHtml = (rawExpr: string): string => {
+    const unicode = formatLatexToUnicode(rawExpr)
+      // Normalize spacing around binary operators like "+6H_2O" -> "+ 6H_2O"
+      .replace(/([A-Za-z0-9₀-₉⁰-⁹)\]}])\s*([+=→←↔≈≤≥≠])\s*([A-Za-z0-9(])/g, '$1 $2 $3');
+    const escaped = escapeHtml(unicode)
+      .replace(/\^([0-9]+|[A-Za-zθ]+(?![A-Za-z0-9]))/g, '<sup style="font-size:0.72em;line-height:0;">$1</sup>')
+      .replace(/_([0-9]+|[A-Za-zθ]+(?![A-Za-z0-9]))/g, '<sub style="font-size:0.72em;line-height:0;">$1</sub>');
+    return `<span style="${mathStyle}">${escaped}</span>`;
+  };
   formatted = formatted
-    .replace(/\$\$([^$\n]+?)\$\$/g, (_m, expr: string) =>
-      protect(`<span style="${mathStyle}">${escapeHtml(formatLatexToUnicode(expr))}</span>`)
-    )
-    .replace(/\\\(([\s\S]+?)\\\)/g, (_m, expr: string) =>
-      protect(`<span style="${mathStyle}">${escapeHtml(formatLatexToUnicode(expr))}</span>`)
-    )
-    .replace(/\\\[([\s\S]+?)\\\]/g, (_m, expr: string) =>
-      protect(`<span style="${mathStyle}">${escapeHtml(formatLatexToUnicode(expr))}</span>`)
-    )
+    .replace(/\$\$([^$\n]+?)\$\$/g, (_m, expr: string) => protect(renderMathHtml(expr)))
+    .replace(/\\\(([\s\S]+?)\\\)/g, (_m, expr: string) => protect(renderMathHtml(expr)))
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_m, expr: string) => protect(renderMathHtml(expr)))
     .replace(/\$([^\s$][^$\n]*?[^\s$])\$/g, (match, expr: string) => {
       // Avoid converting plain currency pairs like "$50 and $100"
       if (/\s(?:and|or|to)\s/i.test(expr) && !/[\\^_=+\-*/]/.test(expr)) return match;
-      return protect(`<span style="${mathStyle}">${escapeHtml(formatLatexToUnicode(expr))}</span>`);
+      return protect(renderMathHtml(expr));
     })
-    .replace(/\$([A-Za-z0-9])\$/g, (_m, expr: string) =>
-      protect(`<span style="${mathStyle}">${escapeHtml(expr)}</span>`)
-    );
+    .replace(/\$([A-Za-z0-9])\$/g, (_m, expr: string) => protect(renderMathHtml(expr)));
 
   // Normalize any stray lone LaTeX delimiters that weren't paired
   formatted = normalizeInlineLatex(formatted);

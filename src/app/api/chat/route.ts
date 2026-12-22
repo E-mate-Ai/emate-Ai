@@ -21,6 +21,11 @@ import {
   isInternalModelOutputPrefix,
   stripLeadingSafetyMetadata,
 } from '@/lib/chat/streamProtocol';
+import {
+  IMAGE_ANALYSIS_SYSTEM_PROMPT,
+  VISION_FALLBACK_MODELS,
+  buildImageAnalysisUserPrompt,
+} from '@/lib/visionIntegration';
 
 const MAX_CHAT_RESPONSE_TOKENS = 4096;
 // Low temperature keeps explanations consistent, factual, and referential across repeated queries.
@@ -460,11 +465,17 @@ export async function POST(req: Request) {
     // free OpenRouter models expect a plain string system message and can 400/502 on array content.
     const supportsPromptCacheControl =
       selectedModel.startsWith('anthropic/') || selectedModel.startsWith('google/gemini-');
-    const systemContent = `${systemMessage.content}${skillContext}`;
+    const systemContent = `${systemMessage.content}${containsImage ? `\n\n${IMAGE_ANALYSIS_SYSTEM_PROMPT}` : ''}${skillContext}`;
     const cachedSystemMessage = promptCache.buildCachedSystemMessage(
       systemContent,
       supportsPromptCacheControl
     );
+
+    const imageAttachmentCount = requestAttachments.filter((att: any) =>
+      Boolean(att?.mimeType?.startsWith('image/')) ||
+      /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(att?.fileName || '') ||
+      (typeof att?.data === 'string' && att.data.startsWith('data:image/'))
+    ).length;
 
     const formattedMessages = [
       cachedSystemMessage,
@@ -472,7 +483,9 @@ export async function POST(req: Request) {
       // Format last message (with attachments if present)
       (() => {
         if (attachments && attachments.length > 0) {
-          const userPromptText = lastUserMessage.trim() || 'Please examine and explain the attached file/image in detail.';
+          const userPromptText = containsImage
+            ? buildImageAnalysisUserPrompt(lastUserMessage, imageAttachmentCount || 1)
+            : lastUserMessage.trim() || 'Please examine and explain the attached file in detail.';
           const contentArray: any[] = [{ type: 'text', text: userPromptText }];
           attachments.forEach((att: any) => {
             const isImage =
@@ -541,12 +554,13 @@ export async function POST(req: Request) {
      * 16 free OpenRouter models if any model crashes or rate-limits.
      */
     const baseCascade = getFreeModelCascade(selectedModel).filter((id) => id && !id.startsWith('~'));
+    // When an image is attached, strictly route through vision-capable models first
+    // (never fall back to text-only models that ignore or hallucinate the image).
     const attemptOrder = containsImage
       ? [
-          'google/gemma-4-31b-it:free',
-          'google/gemma-4-26b-a4b-it:free',
-          ...baseCascade,
-        ].filter((id, idx, arr) => arr.indexOf(id) === idx)
+          ...(selectedMetadata?.capabilities.supportsVisionInput && !selectedModel.startsWith('~') ? [selectedModel] : []),
+          ...VISION_FALLBACK_MODELS,
+        ].filter((id, idx, arr) => id && arr.indexOf(id) === idx)
       : baseCascade;
 
     let upstreamRes: Response | null = null;

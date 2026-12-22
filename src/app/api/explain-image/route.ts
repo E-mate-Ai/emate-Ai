@@ -1,4 +1,10 @@
 import { openRouterCompletion, type OpenRouterError } from '@/lib/openrouter';
+import {
+  IMAGE_ANALYSIS_SYSTEM_PROMPT,
+  VISION_FALLBACK_MODELS,
+  buildImageAnalysisUserPrompt,
+  discoverLiveVisionModels,
+} from '@/lib/visionIntegration';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,55 +36,74 @@ export async function POST(req: Request) {
 
     const cookieHeader = req.headers.get('cookie');
     const userKey = getCookie(cookieHeader, 'user_openrouter_key');
-
-    // Image explanation requires authentication
-    if (!userKey) {
-      return new Response(
-        JSON.stringify({
-          error: 'Image explanation is available only for connected accounts.',
-          code: 'auth_required',
-        }),
-        { status: 403, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
     const apiKey =
       userKey || process.env.OPENROUTER_SERVER_FREE_KEY || process.env.OPENROUTER_API_KEY;
 
-    if (!apiKey) {
+    if (!apiKey || apiKey === 'your-openrouter-api-key-here') {
       return new Response(
         JSON.stringify({
           error: 'OpenRouter API key is missing.',
+          code: 'no_api_key',
         }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
+        { status: 401, headers: { 'Content-Type': 'application/json' } }
       );
     }
 
-    // Call vision model with multimodal content array
-    const response = await openRouterCompletion(apiKey, {
-      model: 'google/gemma-4-31b-it:free', // Vision-capable free model
-      messages: [
-        {
-          role: 'user',
-          content: [
-            {
-              type: 'text',
-              text: prompt.trim() || 'Please explain this image in detail.',
+    const messages = [
+      {
+        role: 'system' as const,
+        content: IMAGE_ANALYSIS_SYSTEM_PROMPT,
+      },
+      {
+        role: 'user' as const,
+        content: [
+          {
+            type: 'text',
+            text: buildImageAnalysisUserPrompt(prompt, 1),
+          },
+          {
+            type: 'image_url',
+            image_url: {
+              url: imageDataUrl, // Accepts base64 data URIs or HTTPS URLs
             },
-            {
-              type: 'image_url',
-              image_url: {
-                url: imageDataUrl, // Accepts base64 data URIs or HTTPS URLs
-              },
-            },
-          ],
-        },
-      ],
-      temperature: 0.7,
-      max_tokens: 1500,
-    });
+          },
+        ],
+      },
+    ];
 
-    const explanation = response?.choices?.[0]?.message?.content;
+    const liveVisionModels = await discoverLiveVisionModels(apiKey, VISION_FALLBACK_MODELS);
+    const visionCascade = [...VISION_FALLBACK_MODELS, ...liveVisionModels].filter(
+      (id, idx, arr) => id && !id.startsWith('~') && arr.indexOf(id) === idx
+    );
+
+    let response: Record<string, unknown> | null = null;
+    let modelUsed = visionCascade[0];
+    let lastError: OpenRouterError | null = null;
+
+    for (const candidate of visionCascade) {
+      try {
+        response = await openRouterCompletion(apiKey, {
+          model: candidate,
+          fallbackModels: [],
+          messages,
+          temperature: 0.2,
+          max_tokens: 1800,
+        });
+        modelUsed = candidate;
+        break;
+      } catch (err) {
+        const oe = err as OpenRouterError;
+        lastError = oe;
+        if (oe.status === 401) throw oe;
+      }
+    }
+
+    if (!response) {
+      throw lastError || new Error('No vision-capable model is currently available to analyze this image.');
+    }
+
+    const choices = response?.choices as Array<{ message?: { content?: unknown } }> | undefined;
+    const explanation = choices?.[0]?.message?.content;
 
     if (!explanation) {
       return new Response(
@@ -89,6 +114,7 @@ export async function POST(req: Request) {
 
     return new Response(
       JSON.stringify({
+        model: modelUsed,
         explanation:
           typeof explanation === 'string'
             ? explanation
