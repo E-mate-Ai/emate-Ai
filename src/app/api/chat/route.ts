@@ -742,7 +742,11 @@ export async function POST(req: Request) {
             throw new Error(json.error.message || json.error || 'Model stream failed.');
           }
 
-          const delta = extractStreamText(json?.choices?.[0]?.delta?.content);
+          const choice = json?.choices?.[0];
+          const delta =
+            extractStreamText(choice?.delta?.content) ||
+            extractStreamText(choice?.delta?.text) ||
+            extractStreamText(choice?.message?.content);
           if (!delta || suppressPrivateReasoning) return;
 
           if (!preambleResolved) {
@@ -796,7 +800,7 @@ export async function POST(req: Request) {
               new Promise<never>((_, reject) => {
                 idleTimer = setTimeout(
                   () => reject(new Error('Model stream timed out before completing.')),
-                  hasReadableAnswer ? 15_000 : 12_000
+                  hasReadableAnswer ? 20_000 : 25_000
                 );
               }),
             ]);
@@ -838,6 +842,46 @@ export async function POST(req: Request) {
           }
 
           if (!hasReadableAnswer) candidateResponse = await openNextCandidate();
+        }
+
+        if (!hasReadableAnswer) {
+          // Final non-streaming fallback for providers that drop/buffer SSE chunks
+          const nonStreamCandidates = [
+            ...attemptOrder.slice(0, 3),
+            ...(await getLiveFreeFallbackModels(apiKey, attemptOrder.slice(0, 3), containsImage)).slice(0, 2),
+          ].filter((id, idx, arr) => id && !id.startsWith('~') && arr.indexOf(id) === idx);
+
+          for (const fallbackModel of nonStreamCandidates) {
+            try {
+              const nonStreamRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                  model: fallbackModel,
+                  messages: formattedMessages,
+                  stream: false,
+                  temperature: CHAT_TEMPERATURE,
+                  max_tokens: MAX_CHAT_RESPONSE_TOKENS,
+                }),
+                signal: AbortSignal.timeout(20_000),
+              });
+              if (!nonStreamRes.ok) continue;
+              const payload = (await nonStreamRes.json()) as any;
+              const text = extractStreamText(payload?.choices?.[0]?.message?.content).trim();
+              if (!text) continue;
+              const stripped = stripLeadingSafetyMetadata(text).text.trim();
+              if (!stripped || isInternalModelOutputPrefix(stripped)) continue;
+              const lower = stripped.toLowerCase();
+              if (privateReasoningPrefixes.some((p) => lower.startsWith(p))) continue;
+
+              hasReadableAnswer = true;
+              await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'model', model: fallbackModel })}\n\n`));
+              await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'content', text: stripped })}\n\n`));
+              break;
+            } catch (fallbackErr) {
+              console.warn(`[e-Mate Auto-Mesh] Non-stream fallback ${fallbackModel} failed:`, fallbackErr);
+            }
+          }
         }
 
         if (!hasReadableAnswer) {
