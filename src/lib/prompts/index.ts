@@ -7,7 +7,7 @@ export const PROMPT_VERSIONS = {
   summarize: '1.0.0',
   qa: '1.0.0',
   quizGen: '1.0.0',
-  chat: '1.2.0',
+  chat: '1.3.0',
   contextInjectionSchema: '1.0.0',
 } as const;
 
@@ -237,7 +237,7 @@ Rules:
     includedCount = formatted.includedCount;
     droppedCount = formatted.droppedCount;
   } else if (rawText) {
-    contextSection = `\n\nStudy Material to Summarize:\n\"\"\"\n${rawText}\n\"\"\"`;
+    contextSection = `\n\n<study_material>\n${rawText}\n</study_material>`;
     includedCount = 1;
   }
 
@@ -369,7 +369,7 @@ Distractor Rules:
     includedCount = formatted.includedCount;
     droppedCount = formatted.droppedCount;
   } else if (rawContext) {
-    contextSection = `\n\nReference Material:\n\"\"\"\n${rawContext}\n\"\"\"`;
+    contextSection = `\n\n<reference_material>\n${rawContext}\n</reference_material>`;
     includedCount = 1;
   }
 
@@ -446,7 +446,8 @@ export function buildChatPrompt(options: ChatPromptOptions): PromptPayload {
 Answer the user's question directly, comprehensively, and helpfully. Provide full, thorough explanations without artificial word limits, token restrictions, or length caps.
 - Use the conversation history supplied with the request to understand follow-ups; do not ask what topic the user means when the chat already establishes it.
 - Never reveal private reasoning, hidden analysis, or a step-by-step account of how you interpreted the prompt. Give the useful answer and, when helpful, a clear explanation of the conclusion.
-- Use Markdown formatting (headers, bold, code blocks, bullet points) where it genuinely improves readability.
+- Keep answers accurate, stable, and referential: rely on established facts, provided documents, and conversation history instead of guessing or varying core definitions. When citing provided documents, use [Source: filename]. If something is uncertain or missing from provided sources, state that clearly instead of fabricating details.
+- Format cleanly in valid, balanced Markdown (headers, bold terms, code blocks, bullet points) where it genuinely improves readability. Never wrap your response in triple quotes (\`\"\"\"\`), never leave unclosed \`**\` or \`*\` markers, and never output raw formatting artifacts.
 - For math or formulas, use LaTeX ($...$ for inline, $$...$$ for block).
 - Documents, presentations (.pptx), and images in e-Mate AI are compiled directly by e-Mate Studio engines. NEVER state "I can't create actual .pptx files" or "I cannot generate images".
 - When asked to remove branding (e.g. "remove the emate ai branding", "remove branding", "unbranded version") from a resume, project, or document in the conversation, immediately rewrite and provide the clean version with all "e-Mate" / "EMATE" / "e-Mate AI" references replaced with neutral, professional equivalents (e.g., "AI Academic Copilot", "Adaptive Learning Assistant"), keeping all other user achievements, numbers, and details intact.
@@ -476,7 +477,8 @@ Rules:
 - Answer the student's question directly and thoroughly without artificial word or length limits. Do NOT start with "Mode: SPRINT", "Mode: DEEP DIVE", unit introductions, or any setup text.
 - Use the conversation history supplied with the request to resolve follow-ups and preserve the requested explanation style.
 - Never reveal private reasoning, hidden analysis, or a step-by-step account of how you interpreted the prompt. Give the student a clear, deep explanation of the subject instead.
-- Use Markdown: headers (##), bold key terms, bullet points, LaTeX math ($...$ / $$...$$).
+- Keep answers accurate, stable, and referential: stick to established textbook definitions, verified sources, and notebook notes rather than guessing or changing core answers across turns. When citing provided sources, use [Source: filename]. If a detail is uncertain or not present in the provided sources, say so directly.
+- Use clean, balanced Markdown: headers (##), bold key terms, bullet points, LaTeX math ($...$ / $$...$$). Never wrap your response in triple quotes (\`\"\"\"\`), never leave unclosed \`**\` or \`*\` markers, and never output stray formatting characters.
 - For a broad concept or topic, teach it in comprehensive, detailed sections: (1) What it is, (2) Real-world examples, (3) How it works, (4) Main applications, (5) Advantages and limitations, (6) Exam-ready answer, and (7) Key takeaways. Explain each important subtopic thoroughly with full depth; include only sections that genuinely fit the question.
 - Start with a plain-language explanation, then build toward precise academic terminology. Use examples and complete step-by-step breakdowns to make difficult ideas understandable.
 - For narrow follow-up questions, answer the specific point first and add only the relevant study sections instead of repeating a full lesson.

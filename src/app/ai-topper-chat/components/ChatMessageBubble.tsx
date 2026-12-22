@@ -136,19 +136,73 @@ function FlashcardDetails({
   );
 }
 
-// ─── Markdown renderer ────────────────────────────────────────────────────────
+// ─── Text normalization & Markdown renderer ──────────────────────────────────
+
+/**
+ * Normalizes model output before markdown rendering:
+ * - Converts CRLF to LF
+ * - Removes stray triple-quote wrappers/artifacts (""") outside fenced code blocks
+ * - Trims leading/trailing empty wrapper lines left behind after stripping
+ */
+function normalizeAssistantMarkdown(raw: string): string {
+  const text = raw.replace(/\r\n?/g, '\n');
+  const lines = text.split('\n');
+  let inCodeBlock = false;
+  const cleaned: string[] = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('```')) {
+      inCodeBlock = !inCodeBlock;
+      cleaned.push(line);
+      continue;
+    }
+
+    if (inCodeBlock) {
+      cleaned.push(line);
+      continue;
+    }
+
+    // Drop standalone triple-quote delimiter lines emitted by models (e.g. """ or """)
+    if (/^"{3,}\s*$/.test(trimmed)) {
+      continue;
+    }
+
+    // Strip wrapping triple quotes around inline text (e.g. """Some text""" -> Some text)
+    let normalized = line.replace(/"""+/g, '');
+
+    // Remove stray markdown heading markers with no text
+    if (/^#{1,6}\s*$/.test(normalized.trim())) {
+      continue;
+    }
+
+    cleaned.push(normalized);
+  }
+
+  return cleaned.join('\n').replace(/^\n+/, '').replace(/\n{3,}/g, '\n\n');
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.ReactNode[] {
-  const lines = text.split('\n');
+  const normalized = normalizeAssistantMarkdown(text);
+  const lines = normalized.split('\n');
   const result: React.ReactNode[] = [];
   let i = 0;
   const isDark = theme === 'dark';
 
   while (i < lines.length) {
     const line = lines[i];
+    const trimmed = line.trim();
 
     // ── <details> / <summary> collapsible block ─────────────────────────────
-    if (line.trim().startsWith('<details')) {
+    if (trimmed.startsWith('<details')) {
       const detailLines: string[] = [];
       let depth = 1;
       detailLines.push(line);
@@ -162,7 +216,7 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
       const block = detailLines.join('\n');
       const summaryMatch = block.match(/<summary[^>]*>([\s\S]*?)<\/summary>/i);
       const summaryText = summaryMatch
-        ? summaryMatch[1].replace(/<[^>]+>/g, '').trim()
+        ? summaryMatch[1].replace(/<[^>]+>/g, '').replace(/\*\*/g, '').trim()
         : '';
       const contentMatch = block.match(/<\/summary>([\s\S]*?)<\/details>/i);
       const innerContent = contentMatch ? contentMatch[1].trim() : '';
@@ -172,7 +226,7 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
           summaryText={summaryText}
           theme={theme}
         >
-          {innerContent.split('\n').filter(l => l.trim()).map((l, li) => (
+          {innerContent.split('\n').filter((l) => l.trim()).map((l, li) => (
             <p
               key={`details-p-${i}-${li}`}
               dangerouslySetInnerHTML={{ __html: formatInline(l.trim(), theme) }}
@@ -183,11 +237,12 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
       continue;
     }
 
-    if (line.startsWith('```')) {
-      const lang = line.slice(3).trim();
+    // ── Fenced code block ───────────────────────────────────────────────────
+    if (trimmed.startsWith('```')) {
+      const lang = trimmed.slice(3).trim();
       const codeLines: string[] = [];
       i++;
-      while (i < lines.length && !lines[i].startsWith('```')) {
+      while (i < lines.length && !lines[i].trim().startsWith('```')) {
         codeLines.push(lines[i]);
         i++;
       }
@@ -225,20 +280,63 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
       continue;
     }
 
-    if (line.startsWith('|')) {
+    // ── Horizontal rule ─────────────────────────────────────────────────────
+    if (/^(?:---+|\*\*\*+|___+)$/.test(trimmed)) {
+      result.push(
+        <hr
+          key={`hr-${i}`}
+          className="my-3 border-0"
+          style={{
+            borderTop: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.08)',
+          }}
+        />
+      );
+      i++;
+      continue;
+    }
+
+    // ── Blockquote ──────────────────────────────────────────────────────────
+    if (/^>\s?/.test(trimmed)) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+        quoteLines.push(lines[i].trim().replace(/^>\s?/, ''));
+        i++;
+      }
+      result.push(
+        <blockquote
+          key={`quote-${i}`}
+          className="my-2 pl-3.5 py-1 text-xs sm:text-sm leading-relaxed space-y-1 rounded-r-md"
+          style={{
+            borderLeft: `3px solid ${isDark ? 'rgba(138,162,255,0.5)' : 'rgba(31,81,255,0.45)'}`,
+            background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.025)',
+            color: isDark ? '#d4d4d8' : '#3f3f46',
+          }}
+        >
+          {quoteLines.filter((q) => q.length > 0).map((q, qi) => (
+            <p key={`qp-${i}-${qi}`} dangerouslySetInnerHTML={{ __html: formatInline(q, theme) }} />
+          ))}
+        </blockquote>
+      );
+      continue;
+    }
+
+    // ── Markdown table ──────────────────────────────────────────────────────
+    if (trimmed.startsWith('|')) {
       const tableLines: string[] = [];
-      while (i < lines.length && lines[i].startsWith('|')) {
-        tableLines.push(lines[i]);
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        tableLines.push(lines[i].trim());
         i++;
       }
       const rows = tableLines
-        .filter((l) => !l.match(/^\|[-\s|]+\|$/))
+        .filter((l) => !/^\|[\s:|-]+\|?$/.test(l))
         .map((l) =>
           l
+            .replace(/^\|/, '')
+            .replace(/\|$/, '')
             .split('|')
-            .filter((_, idx, arr) => idx > 0 && idx < arr.length - 1)
             .map((cell) => cell.trim())
-        );
+        )
+        .filter((r) => r.length > 0);
       if (rows.length > 0) {
         result.push(
           <div
@@ -261,9 +359,8 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
                           ? '1px solid rgba(255,255,255,0.08)'
                           : '1px solid rgba(0,0,0,0.06)',
                       }}
-                    >
-                      {cell}
-                    </th>
+                      dangerouslySetInnerHTML={{ __html: formatInline(cell, theme) }}
+                    />
                   ))}
                 </tr>
               </thead>
@@ -283,9 +380,8 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
                         key={`td-${ri}-${ci}`}
                         className="px-3 py-2"
                         style={{ color: isDark ? '#b4b4b4' : '#27272a' }}
-                      >
-                        {cell}
-                      </td>
+                        dangerouslySetInnerHTML={{ __html: formatInline(cell, theme) }}
+                      />
                     ))}
                   </tr>
                 ))}
@@ -297,38 +393,45 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
       continue;
     }
 
-    if (line.startsWith('## ')) {
-      result.push(
-        <h2
-          key={`h2-${i}`}
-          className="text-base font-semibold mt-4 mb-2"
-          style={{ color: isDark ? '#ececec' : '#000000' }}
-        >
-          {line.slice(3)}
-        </h2>
-      );
+    // ── Headings (# through ######) ─────────────────────────────────────────
+    const headingMatch = trimmed.match(/^(#{1,6})\s+(.*)$/);
+    if (headingMatch) {
+      const level = headingMatch[1].length;
+      const headingText = headingMatch[2].replace(/\s+#+$/, '').trim();
+      if (level <= 2) {
+        result.push(
+          <h2
+            key={`h2-${i}`}
+            className={`${level === 1 ? 'text-base sm:text-lg' : 'text-base'} font-semibold mt-4 mb-2`}
+            style={{ color: isDark ? '#ececec' : '#000000' }}
+            dangerouslySetInnerHTML={{ __html: formatInline(headingText, theme) }}
+          />
+        );
+      } else {
+        result.push(
+          <h3
+            key={`h3-${i}`}
+            className="text-sm font-semibold mt-3 mb-1.5"
+            style={{ color: isDark ? '#ececec' : '#000000' }}
+            dangerouslySetInnerHTML={{ __html: formatInline(headingText, theme) }}
+          />
+        );
+      }
       i++;
       continue;
     }
 
-    if (line.startsWith('### ')) {
-      result.push(
-        <h3
-          key={`h3-${i}`}
-          className="text-sm font-semibold mt-3 mb-1.5"
-          style={{ color: isDark ? '#ececec' : '#000000' }}
-        >
-          {line.slice(4)}
-        </h3>
-      );
-      i++;
-      continue;
-    }
-
-    if (line.startsWith('- ') || line.startsWith('* ')) {
-      const bullets: string[] = [];
-      while (i < lines.length && (lines[i].startsWith('- ') || lines[i].startsWith('* '))) {
-        bullets.push(lines[i].slice(2));
+    // ── Bullet lists (- , * , • , including indented sub-items) ────────────
+    if (/^\s*(?:[-*•])\s+/.test(line)) {
+      const bullets: Array<{ text: string; indent: number }> = [];
+      while (i < lines.length && /^\s*(?:[-*•])\s+/.test(lines[i])) {
+        const match = lines[i].match(/^(\s*)(?:[-*•])\s+(.*)$/);
+        if (match) {
+          bullets.push({
+            indent: Math.min(Math.floor(match[1].length / 2), 3),
+            text: match[2],
+          });
+        }
         i++;
       }
       result.push(
@@ -337,10 +440,15 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
             <li
               key={`li-${i}-${bi}`}
               className="text-xs sm:text-sm leading-relaxed flex items-start gap-2"
-              style={{ color: isDark ? '#e4e4e7' : '#18181b' }}
+              style={{
+                color: isDark ? '#e4e4e7' : '#18181b',
+                paddingLeft: `${b.indent * 16}px`,
+              }}
             >
-              <span className="shrink-0 text-zinc-600 dark:text-zinc-400 font-bold text-sm leading-relaxed">•</span>
-              <span dangerouslySetInnerHTML={{ __html: formatInline(b, theme) }} />
+              <span className="shrink-0 text-zinc-600 dark:text-zinc-400 font-bold text-sm leading-relaxed">
+                {b.indent > 0 ? '◦' : '•'}
+              </span>
+              <span dangerouslySetInnerHTML={{ __html: formatInline(b.text, theme) }} />
             </li>
           ))}
         </ul>
@@ -348,10 +456,17 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
       continue;
     }
 
-    if (/^\d+\. /.test(line)) {
-      const items: string[] = [];
-      while (i < lines.length && /^\d+\. /.test(lines[i])) {
-        items.push(lines[i].replace(/^\d+\. /, ''));
+    // ── Numbered lists (including indented sub-items) ───────────────────────
+    if (/^\s*\d+[.)]\s+/.test(line)) {
+      const items: Array<{ text: string; indent: number }> = [];
+      while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
+        const match = lines[i].match(/^(\s*)\d+[.)]\s+(.*)$/);
+        if (match) {
+          items.push({
+            indent: Math.min(Math.floor(match[1].length / 2), 3),
+            text: match[2],
+          });
+        }
         i++;
       }
       result.push(
@@ -360,8 +475,11 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
             <li
               key={`oli-${i}-${ii}`}
               className="text-sm leading-relaxed"
-              style={{ color: isDark ? '#b4b4b4' : '#27272a' }}
-              dangerouslySetInnerHTML={{ __html: formatInline(item, theme) }}
+              style={{
+                color: isDark ? '#b4b4b4' : '#27272a',
+                paddingLeft: `${item.indent * 16}px`,
+              }}
+              dangerouslySetInnerHTML={{ __html: formatInline(item.text, theme) }}
             />
           ))}
         </ol>
@@ -369,7 +487,7 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
       continue;
     }
 
-    if (line.trim() === '') {
+    if (trimmed === '') {
       result.push(<div key={`br-${i}`} className="h-1.5" />);
       i++;
       continue;
@@ -398,20 +516,59 @@ function formatInline(text: string, theme: 'light' | 'dark' = 'dark'): string {
   const chipBg = isDark ? 'rgba(138,162,255,0.10)' : 'rgba(31,81,255,0.06)';
   const chipBorder = isDark ? 'rgba(138,162,255,0.18)' : 'rgba(31,81,255,0.12)';
 
-  return text
+  // 1. Extract inline code spans first so asterisks/underscores inside code are untouched.
+  const codeSpans: string[] = [];
+  let formatted = text.replace(/`([^`]+)`/g, (_match, code: string) => {
+    const token = `\u0000CODE${codeSpans.length}\u0000`;
+    codeSpans.push(
+      `<code style="padding:2px 6px;border-radius:4px;font-size:0.75rem;font-family:monospace;background:${codeBg};color:${codeColor}">${escapeHtml(code)}</code>`
+    );
+    return token;
+  });
+
+  // 2. Escape remaining raw HTML so model text like <T> or <tag> never breaks layout.
+  formatted = escapeHtml(formatted);
+
+  // 3. Apply inline markdown formatting cleanly (bold+italic -> bold -> italic -> strikethrough).
+  formatted = formatted
     .replace(
-      /\*\*(.+?)\*\*/g,
+      /\*\*\*([\s\S]+?)\*\*\*/g,
+      `<strong style="font-weight:600;color:${strongColor};"><em style="font-style:italic">$1</em></strong>`
+    )
+    .replace(
+      /\*\*([\s\S]+?)\*\*/g,
       `<strong style="font-weight:600;color:${strongColor};">$1</strong>`
     )
-    .replace(/\*(.+?)\*/g, `<em style="font-style:italic;color:${emColor}">$1</em>`)
     .replace(
-      /`(.+?)`/g,
-      `<code style="padding:2px 6px;border-radius:4px;font-size:0.75rem;font-family:monospace;background:${codeBg};color:${codeColor}">$1</code>`
+      /__([\s\S]+?)__/g,
+      `<strong style="font-weight:600;color:${strongColor};">$1</strong>`
+    )
+    .replace(
+      /~~([\s\S]+?)~~/g,
+      `<del style="opacity:0.75;text-decoration:line-through">$1</del>`
+    )
+    .replace(
+      /(^|[\s(\[])\*([^*\n]+?)\*(?=[\s).,!?:;\]]|$)/g,
+      `$1<em style="font-style:italic;color:${emColor}">$2</em>`
+    )
+    .replace(
+      /(^|[\s(\[])_([^_\n]+?)_(?=[\s).,!?:;\]]|$)/g,
+      `$1<em style="font-style:italic;color:${emColor}">$2</em>`
     )
     .replace(
       /\[(?:Source|Doc):\s*([^\]]+)\]/gi,
       `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;margin:2px 4px;border-radius:6px;font-size:0.7rem;font-weight:600;background:${chipBg};color:${codeColor};border:1px solid ${chipBorder};" title="Verified Study Source Citation">📎 $1</span>`
     );
+
+  // 4. Strip any leftover unmatched formatting markers (e.g. dangling ** or """ during streaming).
+  formatted = formatted.replace(/\*{2,}/g, '').replace(/(?:&quot;){3,}/g, '');
+
+  // 5. Restore protected inline code spans.
+  formatted = formatted.replace(/\u0000CODE(\d+)\u0000/g, (_match, index: string) => {
+    return codeSpans[Number(index)] ?? '';
+  });
+
+  return formatted;
 }
 
 // ─── Process Accordion ────────────────────────────────────────────────────────

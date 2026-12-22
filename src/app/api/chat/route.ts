@@ -23,6 +23,8 @@ import {
 } from '@/lib/chat/streamProtocol';
 
 const MAX_CHAT_RESPONSE_TOKENS = 8192;
+// Low temperature keeps explanations consistent, factual, and referential across repeated queries.
+const CHAT_TEMPERATURE = 0.2;
 
 // Fastest free model — always works for guests using the server key with zero credits needed
 const PRIMARY_MODEL = 'openrouter/free';
@@ -69,13 +71,7 @@ async function getLiveFreeFallbackModels(apiKey: string, excludedModels: string[
       .sort((a, b) => (b.context_length || 0) - (a.context_length || 0))
       .slice(0, 8);
 
-    for (let index = bestFreeModels.length - 1; index > 0; index--) {
-      const randomIndex = Math.floor(Math.random() * (index + 1));
-      [bestFreeModels[index], bestFreeModels[randomIndex]] = [
-        bestFreeModels[randomIndex],
-        bestFreeModels[index],
-      ];
-    }
+    // Keep fallback selection deterministic (largest context first) for stable answers.
     return bestFreeModels.slice(0, 3).flatMap((candidate) => candidate.id ? [candidate.id] : []);
   } catch {
     return [];
@@ -487,7 +483,8 @@ export async function POST(req: Request) {
 
     const baseBody = {
       max_tokens: MAX_CHAT_RESPONSE_TOKENS,
-      temperature: 0.7,
+      temperature: CHAT_TEMPERATURE,
+      top_p: 0.9,
       transforms: [], // Skip OpenRouter post-processing for zero added latency
       // Do not include model reasoning in user-facing completion output.
       reasoning: { exclude: true },
@@ -515,7 +512,7 @@ export async function POST(req: Request) {
           model: candidate,
           messages: formattedMessages as any,
           stream: true,
-          temperature: 0.7,
+          temperature: CHAT_TEMPERATURE,
           max_tokens: MAX_CHAT_RESPONSE_TOKENS,
           extraBody: baseBody,
         });
@@ -534,7 +531,7 @@ export async function POST(req: Request) {
                 model: candidate,
                 messages: formattedMessages as any,
                 stream: true,
-                temperature: 0.7,
+                temperature: CHAT_TEMPERATURE,
                 max_tokens: retryTokens,
                 extraBody: { ...baseBody, max_tokens: retryTokens },
               });
@@ -644,7 +641,7 @@ export async function POST(req: Request) {
               model: candidate,
               messages: formattedMessages as any,
               stream: true,
-              temperature: 0.7,
+              temperature: CHAT_TEMPERATURE,
               max_tokens: MAX_CHAT_RESPONSE_TOKENS,
               extraBody: baseBody,
             });
