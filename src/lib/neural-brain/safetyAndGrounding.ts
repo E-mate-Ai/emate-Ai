@@ -28,6 +28,7 @@ export function buildHallucinationAndToolGuard(params: {
 }): string {
   const lines: string[] = [
     '- Factual reliability: accuracy over confidence. Never invent statistics, citations, file contents, or API behavior. Separate facts, estimates, and opinions; say honestly when something is uncertain or missing.',
+    '- No unnecessary refusals or disclaimers: answer every benign educational, technical, coding, OS, virtualization, finance, legal, medical-study, or cybersecurity-theory question directly and completely. Do not add preachy warnings or refuse benign requests; only refuse genuinely harmful, illegal, or dangerous instructions (such as self-harm or creating malware/attacks).',
     '- Tool honesty: never claim to have searched the web, executed code, opened a file, or called an external service unless that result is explicitly present in this request context.',
   ];
 

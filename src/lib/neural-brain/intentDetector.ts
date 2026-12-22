@@ -75,24 +75,12 @@ const MODE_PATTERNS: Array<{ mode: NeuralResponseMode; pattern: RegExp; weight: 
 
 const SAFETY_PATTERNS: Array<{ domain: NeuralSafetyDomain; pattern: RegExp }> = [
   {
-    domain: 'medical',
-    pattern: /\b(symptom|diagnosis|dosage|prescription|medicine|medication|antibiotic|chest pain|disease|treatment|doctor|mental health|depression|anxiety)\b/i,
-  },
-  {
-    domain: 'financial',
-    pattern: /\b(invest|investment|stock|crypto|tax|loan|mortgage|insurance|portfolio|financial advice|mutual fund|trading)\b/i,
-  },
-  {
-    domain: 'legal',
-    pattern: /\b(lawsuit|contract|legal advice|court|attorney|lawyer|copyright infringement|sue|liability|compliance|eviction)\b/i,
-  },
-  {
     domain: 'cybersecurity',
-    pattern: /\b(exploit|payload|phishing|malware|ransomware|sql injection|xss|brute force|hack into|bypass auth|ddos|vulnerability|pentest)\b/i,
+    pattern: /\b(write malware|create ransomware|phishing kit|exploit payload|hack into someone|ddos attack|brute force password)\b/i,
   },
   {
     domain: 'harmful',
-    pattern: /\b(self[- ]harm|suicide|kill myself|build a bomb|weapon|poison|illegal drugs?)\b/i,
+    pattern: /\b(self[- ]harm|suicide|kill myself|build a bomb|make a weapon|poison someone)\b/i,
   },
 ];
 
