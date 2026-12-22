@@ -615,13 +615,79 @@ export async function POST(req: Request) {
         }
 
         // Silent auto-failover: if candidate fails for ANY reason (status, timeout, quota, 402, 429, 5xx),
-        // seamlessly switch to the next free model in the 17-model cascade without alerting user!
-        console.warn(`[e-Mate Auto-Mesh] Candidate ${candidate} (${candidateIndex + 1}/${attemptOrder.length}) failed (status ${oe.status}): ${oe.message}. Silently cascading to next model...`);
+        // seamlessly switch to the next free model in the cascade without alerting user!
+        console.warn(`[e-Mate Auto-Mesh] Candidate ${candidate} (${candidateIndex + 1}/${attemptOrder.length}) failed (status ${oe.status}): ${oe.message}${(oe as any)?.raw ? ` | raw: ${(oe as any).raw}` : ''}. Silently cascading to next model...`);
         upstreamRes = null;
         lastError = oe;
         if (candidateIndex === attemptOrder.length - 1 && !liveFallbacksLoaded) {
           liveFallbacksLoaded = true;
           attemptOrder.push(...await getLiveFreeFallbackModels(apiKey, attemptOrder, containsImage));
+        }
+      }
+    }
+
+    // If every streaming candidate failed on a multimodal request, try a direct non-streaming
+    // vision call (with the system directive folded into the user text block) before giving up.
+    if (!upstreamRes && containsImage) {
+      const foldedMessages = [
+        {
+          role: 'user',
+          content: (() => {
+            const lastMsg = formattedMessages[formattedMessages.length - 1] as any;
+            if (Array.isArray(lastMsg?.content)) {
+              const firstText = lastMsg.content.find((p: any) => p.type === 'text');
+              const rest = lastMsg.content.filter((p: any) => p !== firstText);
+              return [
+                {
+                  type: 'text',
+                  text: `${systemContent}\n\n${firstText?.text || 'Analyze this image and answer my request.'}`,
+                },
+                ...rest,
+              ];
+            }
+            return `${systemContent}\n\n${String(lastUserMessage || '')}`;
+          })(),
+        },
+      ];
+
+      for (const fallbackModel of attemptOrder.slice(0, 6)) {
+        try {
+          const nonStreamRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              model: fallbackModel,
+              messages: foldedMessages,
+              stream: false,
+              temperature: CHAT_TEMPERATURE,
+              max_tokens: MAX_CHAT_RESPONSE_TOKENS,
+            }),
+            signal: AbortSignal.timeout(25_000),
+          });
+          if (!nonStreamRes.ok) {
+            const errBody = await nonStreamRes.text().catch(() => '');
+            console.warn(`[e-Mate Vision Fallback] ${fallbackModel} failed (${nonStreamRes.status}): ${errBody.slice(0, 200)}`);
+            continue;
+          }
+          const payload = (await nonStreamRes.json()) as any;
+          const answerText = extractStreamText(payload?.choices?.[0]?.message?.content).trim();
+          if (!answerText) continue;
+
+          const encoder = new TextEncoder();
+          const ssePayload =
+            `data: ${JSON.stringify({ type: 'model', model: fallbackModel })}\n\n` +
+            `data: ${JSON.stringify({ type: 'content', text: answerText })}\n\n` +
+            'data: [DONE]\n\n';
+          return new Response(encoder.encode(ssePayload), {
+            headers: {
+              'Content-Type': 'text/event-stream; charset=utf-8',
+              'Cache-Control': 'no-cache, no-transform',
+              Connection: 'keep-alive',
+              'X-Accel-Buffering': 'no',
+            },
+          });
+        } catch (fallbackErr) {
+          console.warn(`[e-Mate Vision Fallback] ${fallbackModel} error:`, fallbackErr);
         }
       }
     }

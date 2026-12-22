@@ -64,9 +64,9 @@ export const VISION_MODELS = [
 
 /** Free vision-capable fallback cascade used when analyzing images. */
 export const VISION_FALLBACK_MODELS: string[] = [
+  'openrouter/free',
   'google/gemma-4-31b-it:free',
   'google/gemma-4-26b-a4b-it:free',
-  'openrouter/free',
 ];
 
 /**

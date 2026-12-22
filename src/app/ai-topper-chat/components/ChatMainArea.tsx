@@ -1090,6 +1090,52 @@ export default function ChatMainArea({
               const reader = new FileReader();
               reader.onload = () => {
                 const result = reader.result as string;
+                const isRasterImage =
+                  detectedMime.startsWith('image/') &&
+                  !detectedMime.includes('svg') &&
+                  !detectedMime.includes('gif');
+
+                if (isRasterImage && result.startsWith('data:image/')) {
+                  // Compress large screenshots/photos to crisp JPEG (<= 1280px) so free
+                  // vision endpoints accept the payload quickly without 413/5xx failures.
+                  const img = new Image();
+                  img.onload = () => {
+                    const maxDim = 1280;
+                    const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+                    if (scale === 1 && result.length <= 450_000) {
+                      const base64Data = result.includes(',') ? result.split(',')[1] : result;
+                      resolve({ data: base64Data, mimeType: detectedMime, fileName: file.name });
+                      return;
+                    }
+                    try {
+                      const canvas = document.createElement('canvas');
+                      canvas.width = Math.max(1, Math.round(img.width * scale));
+                      canvas.height = Math.max(1, Math.round(img.height * scale));
+                      const ctx = canvas.getContext('2d');
+                      if (!ctx) {
+                        const base64Data = result.includes(',') ? result.split(',')[1] : result;
+                        resolve({ data: base64Data, mimeType: detectedMime, fileName: file.name });
+                        return;
+                      }
+                      ctx.fillStyle = '#ffffff';
+                      ctx.fillRect(0, 0, canvas.width, canvas.height);
+                      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                      const compressed = canvas.toDataURL('image/jpeg', 0.85);
+                      const base64Data = compressed.includes(',') ? compressed.split(',')[1] : compressed;
+                      resolve({ data: base64Data, mimeType: 'image/jpeg', fileName: file.name });
+                    } catch {
+                      const base64Data = result.includes(',') ? result.split(',')[1] : result;
+                      resolve({ data: base64Data, mimeType: detectedMime, fileName: file.name });
+                    }
+                  };
+                  img.onerror = () => {
+                    const base64Data = result.includes(',') ? result.split(',')[1] : result;
+                    resolve({ data: base64Data, mimeType: detectedMime, fileName: file.name });
+                  };
+                  img.src = result;
+                  return;
+                }
+
                 const base64Data = result.includes(',') ? result.split(',')[1] : result;
                 resolve({ data: base64Data, mimeType: detectedMime, fileName: file.name });
               };
