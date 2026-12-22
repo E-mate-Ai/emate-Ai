@@ -181,10 +181,15 @@ async function executeSingleOpenRouterCompletion(
       method: 'POST',
       headers: buildOpenRouterHeaders(apiKey, referer, title),
       body: JSON.stringify(payload),
+      // Fail fast on hung upstream providers so auto-failover switches models quickly.
+      signal: AbortSignal.timeout(12_000),
     });
   } catch (err) {
+    const isTimeout = err instanceof DOMException && err.name === 'TimeoutError';
     const e: OpenRouterError = new Error(
-      'Network error reaching OpenRouter. Check your connection and try again.'
+      isTimeout
+        ? 'Upstream model timed out before responding. Switching to another model.'
+        : 'Network error reaching OpenRouter. Check your connection and try again.'
     );
     e.retryable = true;
     throw e;
@@ -387,10 +392,15 @@ export async function openRouterCompletionStream(
       method: 'POST',
       headers: buildOpenRouterHeaders(apiKey, referer, title),
       body: JSON.stringify(payload),
+      // Fail fast on hung upstream providers so auto-failover switches models quickly.
+      signal: AbortSignal.timeout(12_000),
     });
   } catch (err) {
+    const isTimeout = err instanceof DOMException && err.name === 'TimeoutError';
     const e: OpenRouterError = new Error(
-      'Network error reaching OpenRouter. Check your connection and try again.'
+      isTimeout
+        ? 'Upstream model timed out before responding. Switching to another model.'
+        : 'Network error reaching OpenRouter. Check your connection and try again.'
     );
     e.retryable = true;
     throw e;

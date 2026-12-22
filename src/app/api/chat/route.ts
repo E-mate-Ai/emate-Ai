@@ -22,7 +22,7 @@ import {
   stripLeadingSafetyMetadata,
 } from '@/lib/chat/streamProtocol';
 
-const MAX_CHAT_RESPONSE_TOKENS = 8192;
+const MAX_CHAT_RESPONSE_TOKENS = 4096;
 // Low temperature keeps explanations consistent, factual, and referential across repeated queries.
 const CHAT_TEMPERATURE = 0.2;
 
@@ -102,7 +102,20 @@ function extractStreamText(content: unknown): string {
 
 export async function POST(req: Request) {
   try {
-    const runtimeSettings = await getAdminSettings();
+    // Fetch runtime settings and authenticated user in parallel to cut pre-stream latency.
+    const [runtimeSettings, authResult] = await Promise.all([
+      getAdminSettings(),
+      (async () => {
+        try {
+          const supabase = await createSupabaseServer();
+          const { data: { user } } = await supabase.auth.getUser();
+          return { supabase, userId: user?.id ?? null };
+        } catch {
+          return { supabase: null as any, userId: null };
+        }
+      })(),
+    ]);
+
     const maintenanceMode = runtimeSettings.flags.find((flag) => flag.id === 'maintenanceMode')?.enabled;
     if (maintenanceMode) {
       return new Response(
@@ -129,15 +142,8 @@ export async function POST(req: Request) {
     } = await req.json();
 
     // ── Extract authenticated user context from Supabase session ──────────
-    let authenticatedUserId: string | null = null;
-    let authenticatedSupabase: any = null;
-    try {
-      authenticatedSupabase = await createSupabaseServer();
-      const { data: { user } } = await authenticatedSupabase.auth.getUser();
-      authenticatedUserId = user?.id ?? null;
-    } catch {
-      // Not authenticated — proceed as guest
-    }
+    const authenticatedSupabase = authResult.supabase;
+    const authenticatedUserId = authResult.userId;
 
     // Signed-in users get a preference memory built from their own RLS-scoped
     // transcripts. Guests use only the locally derived profile sent by client.
@@ -723,7 +729,7 @@ export async function POST(req: Request) {
               return;
             }
 
-            if (!couldStillBeLeak || preamble.length >= 48 || preamble.includes('\n')) {
+            if (!couldStillBeLeak || preamble.length >= 28 || preamble.includes('\n')) {
               preambleResolved = true;
               await emitText(preamble);
               preamble = '';
@@ -743,7 +749,7 @@ export async function POST(req: Request) {
               new Promise<never>((_, reject) => {
                 idleTimer = setTimeout(
                   () => reject(new Error('Model stream timed out before completing.')),
-                  hasReadableAnswer ? 20_000 : 45_000
+                  hasReadableAnswer ? 15_000 : 12_000
                 );
               }),
             ]);

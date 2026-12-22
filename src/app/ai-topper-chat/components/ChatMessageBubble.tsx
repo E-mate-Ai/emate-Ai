@@ -176,7 +176,39 @@ function normalizeAssistantMarkdown(raw: string): string {
       continue;
     }
 
-    cleaned.push(normalized);
+    // Separate glued markdown headings (e.g. "text.## Next Heading" -> "text.\n\n## Next Heading")
+    normalized = normalized.replace(/([^\n#\s])\s*(#{2,6}\s+)/g, '$1\n\n$2');
+
+    for (const part of normalized.split('\n')) {
+      const partTrimmed = part.trim();
+      if (!partTrimmed) {
+        cleaned.push('');
+        continue;
+      }
+
+      // Split blockquotes or bullets glued directly onto a heading line:
+      // "## Exam-Ready Answer> A network..." -> "## Exam-Ready Answer\n\n> A network..."
+      // "## Key Takeaways- A network..."    -> "## Key Takeaways\n\n- A network..."
+      const gluedHeadingMatch = partTrimmed.match(/^(#{1,6}\s+.+?)\s*(>\s+|[-*•]\s+)(.+)$/);
+      if (gluedHeadingMatch) {
+        cleaned.push(gluedHeadingMatch[1].trim());
+        cleaned.push('');
+        cleaned.push(`${gluedHeadingMatch[2].trim()} ${gluedHeadingMatch[3].trim()}`);
+        continue;
+      }
+
+      // Split bullets/blockquotes glued directly onto a bold section label:
+      // "**Key Takeaways:**- Item..." -> "**Key Takeaways:**\n\n- Item..."
+      const gluedBoldLabelMatch = partTrimmed.match(/^(\*\*[^*\n]{2,60}?\*\*[:.]?)\s*(>\s+|[-*•]\s+)(.+)$/);
+      if (gluedBoldLabelMatch) {
+        cleaned.push(gluedBoldLabelMatch[1].trim());
+        cleaned.push('');
+        cleaned.push(`${gluedBoldLabelMatch[2].trim()} ${gluedBoldLabelMatch[3].trim()}`);
+        continue;
+      }
+
+      cleaned.push(part);
+    }
   }
 
   return cleaned.join('\n').replace(/^\n+/, '').replace(/\n{3,}/g, '\n\n');
@@ -305,11 +337,11 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
       result.push(
         <blockquote
           key={`quote-${i}`}
-          className="my-2 pl-3.5 py-1 text-xs sm:text-sm leading-relaxed space-y-1 rounded-r-md"
+          className="my-3 pl-4 pr-3 py-2 text-[13px] sm:text-sm leading-[1.7] space-y-1.5 rounded-r-lg"
           style={{
-            borderLeft: `3px solid ${isDark ? 'rgba(138,162,255,0.5)' : 'rgba(31,81,255,0.45)'}`,
-            background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.025)',
-            color: isDark ? '#d4d4d8' : '#3f3f46',
+            borderLeft: `3px solid ${isDark ? 'rgba(138,162,255,0.55)' : 'rgba(31,81,255,0.5)'}`,
+            background: isDark ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.03)',
+            color: isDark ? '#e4e4e7' : '#27272a',
           }}
         >
           {quoteLines.filter((q) => q.length > 0).map((q, qi) => (
@@ -402,8 +434,8 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
         result.push(
           <h2
             key={`h2-${i}`}
-            className={`${level === 1 ? 'text-base sm:text-lg' : 'text-base'} font-semibold mt-4 mb-2`}
-            style={{ color: isDark ? '#ececec' : '#000000' }}
+            className={`${level === 1 ? 'text-base sm:text-[17px]' : 'text-[15px] sm:text-base'} font-semibold mt-5 mb-2 tracking-[-0.01em]`}
+            style={{ color: isDark ? '#f4f4f5' : '#09090b' }}
             dangerouslySetInnerHTML={{ __html: formatInline(headingText, theme) }}
           />
         );
@@ -411,8 +443,8 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
         result.push(
           <h3
             key={`h3-${i}`}
-            className="text-sm font-semibold mt-3 mb-1.5"
-            style={{ color: isDark ? '#ececec' : '#000000' }}
+            className="text-[14px] sm:text-[15px] font-semibold mt-4 mb-1.5"
+            style={{ color: isDark ? '#f4f4f5' : '#18181b' }}
             dangerouslySetInnerHTML={{ __html: formatInline(headingText, theme) }}
           />
         );
@@ -435,17 +467,17 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
         i++;
       }
       result.push(
-        <ul key={`ul-${i}`} className="my-1.5 space-y-1 pl-1">
+        <ul key={`ul-${i}`} className="my-2.5 space-y-2 pl-1">
           {bullets.map((b, bi) => (
             <li
               key={`li-${i}-${bi}`}
-              className="text-xs sm:text-sm leading-relaxed flex items-start gap-2"
+              className="text-[13px] sm:text-sm leading-[1.68] flex items-start gap-2.5"
               style={{
-                color: isDark ? '#e4e4e7' : '#18181b',
+                color: isDark ? '#e4e4e7' : '#27272a',
                 paddingLeft: `${b.indent * 16}px`,
               }}
             >
-              <span className="shrink-0 text-zinc-600 dark:text-zinc-400 font-bold text-sm leading-relaxed">
+              <span className="shrink-0 text-zinc-500 dark:text-zinc-400 font-bold text-sm leading-[1.68]">
                 {b.indent > 0 ? '◦' : '•'}
               </span>
               <span dangerouslySetInnerHTML={{ __html: formatInline(b.text, theme) }} />
@@ -470,13 +502,13 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
         i++;
       }
       result.push(
-        <ol key={`ol-${i}`} className="my-2 space-y-2 pl-4 list-decimal list-inside">
+        <ol key={`ol-${i}`} className="my-2.5 space-y-2 pl-4 list-decimal list-inside">
           {items.map((item, ii) => (
             <li
               key={`oli-${i}-${ii}`}
-              className="text-sm leading-relaxed"
+              className="text-[13px] sm:text-sm leading-[1.68]"
               style={{
-                color: isDark ? '#b4b4b4' : '#27272a',
+                color: isDark ? '#e4e4e7' : '#27272a',
                 paddingLeft: `${item.indent * 16}px`,
               }}
               dangerouslySetInnerHTML={{ __html: formatInline(item.text, theme) }}
@@ -488,7 +520,7 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
     }
 
     if (trimmed === '') {
-      result.push(<div key={`br-${i}`} className="h-1.5" />);
+      result.push(<div key={`br-${i}`} className="h-2" />);
       i++;
       continue;
     }
@@ -496,8 +528,8 @@ function renderMarkdown(text: string, theme: 'light' | 'dark' = 'dark'): React.R
     result.push(
       <p
         key={`p-${i}`}
-        className="text-sm leading-relaxed"
-        style={{ color: isDark ? '#b4b4b4' : '#27272a' }}
+        className="text-[13px] sm:text-sm leading-[1.7]"
+        style={{ color: isDark ? '#d4d4d8' : '#27272a' }}
         dangerouslySetInnerHTML={{ __html: formatInline(line, theme) }}
       />
     );
@@ -1015,14 +1047,14 @@ export default function ChatMessageBubble({
         ? 'w-full max-w-none rounded-none bg-transparent p-0 text-[#f0f0f0] shadow-none'
         : message.images?.length
           ? 'w-[min(472px,100%)] max-w-full px-3 py-3 rounded-[22px] bg-[#e5e5e5] dark:bg-zinc-800/80 text-[#1a1a1a] dark:text-[#f0f0f0] shadow-2xs'
-          : 'px-5 py-3.5 sm:px-6 sm:py-4 rounded-[22px] bg-[#e5e5e5] dark:bg-zinc-800/80 text-[#1a1a1a] dark:text-[#f0f0f0] max-w-[620px] shadow-2xs space-y-2'}>
+          : 'w-full max-w-[740px] px-5 py-4 sm:px-7 sm:py-5 rounded-[22px] bg-[#ececec] dark:bg-zinc-800/85 text-[#1a1a1a] dark:text-[#f0f0f0] shadow-2xs space-y-2.5'}>
         {/* Animated process accordion — only for study mode with active tracking */}
         {showProcessAccordion && <ProcessAccordion processStep={processStep} theme={theme} />}
 
         {/* Message content */}
         {!message.images?.length && <div
-          className="prose prose-zinc dark:prose-invert max-w-none text-xs sm:text-sm leading-relaxed font-normal"
-          style={{ color: isDark ? '#f4f4f5' : '#1a1a1a' }}
+          className="max-w-none text-[13px] sm:text-sm leading-[1.7] font-normal space-y-1.5"
+          style={{ color: isDark ? '#e4e4e7' : '#18181b' }}
         >
           {contentText ? (
             <>
