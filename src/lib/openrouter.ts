@@ -182,7 +182,7 @@ async function executeSingleOpenRouterCompletion(
       headers: buildOpenRouterHeaders(apiKey, referer, title),
       body: JSON.stringify(payload),
       // Fail fast on hung upstream providers so auto-failover switches models quickly.
-      signal: AbortSignal.timeout(12_000),
+      signal: AbortSignal.timeout(15_000),
     });
   } catch (err) {
     const isTimeout = err instanceof DOMException && err.name === 'TimeoutError';
@@ -393,7 +393,7 @@ export async function openRouterCompletionStream(
       headers: buildOpenRouterHeaders(apiKey, referer, title),
       body: JSON.stringify(payload),
       // Fail fast on hung upstream providers so auto-failover switches models quickly.
-      signal: AbortSignal.timeout(12_000),
+      signal: AbortSignal.timeout(15_000),
     });
   } catch (err) {
     const isTimeout = err instanceof DOMException && err.name === 'TimeoutError';

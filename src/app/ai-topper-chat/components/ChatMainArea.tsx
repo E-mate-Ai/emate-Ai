@@ -1991,10 +1991,33 @@ export default function ChatMainArea({
         : `chat-${Date.now()}`;
     sessionIdRef.current = targetChatId;
 
-    // Analyze each user prompt once before routing. The model's classification
-    // augments explicit format rules; it never overrides an explicit PPT/file request.
+    // Clear main input search bar immediately so Enter feels instant.
+    setInputValue('');
+
+    // Fast-path regex checks so obvious chat/question/artifact prompts never wait
+    // on the remote /api/analyze-intent round-trip before switching to full-screen chat.
+    const lowerContent = content.trim().toLowerCase();
+    const hasAttachments = Boolean((actualAttachments ?? attachedFiles).length > 0);
+    const explicitPresentation =
+      /\b(?:create|creat|make|mak|generate|genarte|genrate|generat|generte|build|buld|prepare|design|give\s+me|write|writ)\b.*\b(?:presentation|ppt|pptx|powerpoint|slide\s+deck|slides?)\b/i.test(lowerContent) ||
+      /\b(?:presentation|ppt|pptx|powerpoint|slide\s+deck)\b.*\b(?:about|on|for|regarding)\b/i.test(lowerContent);
+    const explicitDocument =
+      /\b(?:create|make|generate|write|prepare|export|download|draft)\b.{0,60}\b(?:document|docx|word\s+file|report|pdf|resume|cv|essay|study\s+guide|proposal|file)\b/i.test(lowerContent);
+    const explicitSlashImage = /^\/(?:image|img|draw)\s+/.test(lowerContent);
+    const explicitQuizOrFlashcard = isQuizRequest(content) || FLASHCARD_REQUEST.test(content);
+    const likelyAmbiguousCreation =
+      /\b(?:create|make|generate|build|prepare|design|draw|paint|sketch|export|draft|slides?|deck|ppt|pptx|doc|docx|pdf|quiz|flashcards?|image|picture|poster|logo|diagram)\b/i.test(lowerContent);
+
     let analyzedIntent: 'presentation' | 'document' | 'image' | 'quiz' | 'flashcards' | 'chat' | null = null;
-    if (!isSystemAction) {
+    if (
+      !isSystemAction &&
+      !hasAttachments &&
+      !explicitPresentation &&
+      !explicitDocument &&
+      !explicitSlashImage &&
+      !explicitQuizOrFlashcard &&
+      likelyAmbiguousCreation
+    ) {
       try {
         const intentHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
         const intentKey = typeof window !== 'undefined' ? localStorage.getItem('user_openrouter_key') : null;
@@ -2003,7 +2026,7 @@ export default function ChatMainArea({
           method: 'POST',
           headers: intentHeaders,
           body: JSON.stringify({ prompt: content }),
-          signal: AbortSignal.timeout(5_500),
+          signal: AbortSignal.timeout(1_500),
         });
         if (intentResponse.ok) {
           const analysis = await intentResponse.json();
@@ -2014,15 +2037,8 @@ export default function ChatMainArea({
       }
     }
 
-    const lowerContent = content.trim().toLowerCase();
-    const presentationIntent = analyzedIntent === 'presentation' ||
-      /\b(?:create|creat|make|mak|generate|genarte|genrate|generat|generte|build|buld|prepare|design|give\s+me|write|writ)\b.*\b(?:presentation|ppt|pptx|powerpoint|slide\s+deck|slides?)\b/i.test(lowerContent) ||
-      /\b(?:presentation|ppt|pptx|powerpoint|slide\s+deck)\b.*\b(?:about|on|for|regarding)\b/i.test(lowerContent);
-    const documentIntent = analyzedIntent === 'document' ||
-      /\b(?:create|make|generate|write|prepare|export|download|draft)\b.{0,60}\b(?:document|docx|word\s+file|report|pdf|resume|cv|essay|study\s+guide|proposal|file)\b/i.test(lowerContent);
-
-    // Clear main input search bar immediately
-    setInputValue('');
+    const presentationIntent = analyzedIntent === 'presentation' || explicitPresentation;
+    const documentIntent = analyzedIntent === 'document' || explicitDocument;
 
     // Route image requests before flashcard, quiz, document, credit, or text-chat
     // handling so the language model cannot answer with a fake image URL.

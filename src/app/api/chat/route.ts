@@ -77,7 +77,7 @@ async function getLiveFreeFallbackModels(
       .slice(0, 8);
 
     // Keep fallback selection deterministic (largest context first) for stable answers.
-    return bestFreeModels.slice(0, 3).flatMap((candidate) => candidate.id ? [candidate.id] : []);
+    return bestFreeModels.slice(0, 6).flatMap((candidate) => candidate.id ? [candidate.id] : []);
   } catch {
     return [];
   }
@@ -426,9 +426,15 @@ export async function POST(req: Request) {
       notebookContext,
     });
 
-    // Build system message with provider-native cache_control breakpoint
+    // Use provider-native cache_control only for providers known to support it;
+    // free OpenRouter models expect a plain string system message and can 400/502 on array content.
+    const supportsPromptCacheControl =
+      selectedModel.startsWith('anthropic/') || selectedModel.startsWith('google/gemini-');
     const systemContent = `${systemMessage.content}${skillContext}`;
-    const cachedSystemMessage = promptCache.buildCachedSystemMessage(systemContent, true);
+    const cachedSystemMessage = promptCache.buildCachedSystemMessage(
+      systemContent,
+      supportsPromptCacheControl
+    );
 
     const formattedMessages = [
       cachedSystemMessage,
@@ -495,13 +501,8 @@ export async function POST(req: Request) {
     const baseBody = {
       max_tokens: MAX_CHAT_RESPONSE_TOKENS,
       temperature: CHAT_TEMPERATURE,
-      top_p: 0.9,
-      transforms: [], // Skip OpenRouter post-processing for zero added latency
-      // Do not include model reasoning in user-facing completion output.
-      reasoning: { exclude: true },
-      // Note: provider.order with Nitro/Together/Groq is intentionally omitted
-      // because those paid-tier providers reject free-model requests, causing
-      // unnecessary 402 errors before the cascade finds a working endpoint.
+      // Omit provider-specific flags like reasoning/transforms that cause 400/502
+      // upstream crashes on many free OpenRouter model endpoints.
     };
 
     /**
@@ -588,8 +589,10 @@ export async function POST(req: Request) {
           ? 'The selected model requires credits. Please switch to a free model (e.g. Gemini 2.0 Flash Free) to continue without credits.'
           : lastError?.status === 404
             ? 'The selected model is currently unavailable on OpenRouter. Please try again in a moment.'
-            : lastError?.message ||
-              'OpenRouter is temporarily unavailable. Please try again in a moment, or switch to a free model.';
+            : lastError?.status && lastError.status >= 500
+              ? 'The AI providers are temporarily busy. Please try again in a moment.'
+              : lastError?.message ||
+                'OpenRouter is temporarily unavailable. Please try again in a moment, or switch to a free model.';
       return new Response(
         JSON.stringify({
           error: errorMsg,
