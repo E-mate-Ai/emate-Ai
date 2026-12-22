@@ -181,8 +181,7 @@ async function executeSingleOpenRouterCompletion(
       method: 'POST',
       headers: buildOpenRouterHeaders(apiKey, referer, title),
       body: JSON.stringify(payload),
-      // Fail fast on hung upstream providers so auto-failover switches models quickly.
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(25_000),
     });
   } catch (err) {
     const isTimeout = err instanceof DOMException && err.name === 'TimeoutError';
@@ -386,17 +385,20 @@ export async function openRouterCompletionStream(
   if (max_tokens !== undefined) payload.max_tokens = max_tokens;
   if (extraBody) Object.assign(payload, extraBody);
 
+  // Only time out the initial connection/headers — NEVER abort an active stream mid-response.
+  const controller = new AbortController();
+  const connectTimer = setTimeout(() => controller.abort(), 15_000);
+
   let response: Response;
   try {
     response = await fetch(OPENROUTER_ENDPOINT, {
       method: 'POST',
       headers: buildOpenRouterHeaders(apiKey, referer, title),
       body: JSON.stringify(payload),
-      // Fail fast on hung upstream providers so auto-failover switches models quickly.
-      signal: AbortSignal.timeout(15_000),
+      signal: controller.signal,
     });
   } catch (err) {
-    const isTimeout = err instanceof DOMException && err.name === 'TimeoutError';
+    const isTimeout = controller.signal.aborted;
     const e: OpenRouterError = new Error(
       isTimeout
         ? 'Upstream model timed out before responding. Switching to another model.'
@@ -404,6 +406,8 @@ export async function openRouterCompletionStream(
     );
     e.retryable = true;
     throw e;
+  } finally {
+    clearTimeout(connectTimer);
   }
 
   if (!response.ok) {
