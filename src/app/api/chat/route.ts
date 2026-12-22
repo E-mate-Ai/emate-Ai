@@ -38,6 +38,7 @@ const PRIMARY_MODEL = 'openrouter/free';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 /** Parse a specific cookie value from a raw Cookie header string */
 async function getLiveFreeFallbackModels(
@@ -799,6 +800,8 @@ export async function POST(req: Request) {
       let candidateIndex = selectedCandidateIndex;
       let candidateResponse: Response | null = upstreamRes;
       let hasReadableAnswer = false;
+      let emittedText = '';
+      let streamFinishedCleanly = false;
 
       const openNextCandidate = async (): Promise<Response | null> => {
         while (true) {
@@ -830,6 +833,78 @@ export async function POST(req: Request) {
         }
       };
 
+      const continueInterruptedStream = async (
+        alreadyEmitted: string,
+        failedModel: string
+      ): Promise<boolean> => {
+        // Build a compact continuation request so the next healthy model picks up
+        // seamlessly from the exact cutoff point without repeating earlier text.
+        const continuationMessages = [
+          ...(messagesToSend as Array<{ role: string; content: unknown }>),
+          { role: 'assistant', content: alreadyEmitted },
+          {
+            role: 'user',
+            content:
+              'Continue your previous response from the exact word where it was cut off. Do NOT repeat anything you already wrote, do NOT add an intro or apology, and finish the answer cleanly.',
+          },
+        ];
+
+        const remainingCandidates = attemptOrder
+          .slice(candidateIndex + 1)
+          .filter((id) => id && id !== failedModel && !id.startsWith('~'));
+
+        if (!liveFallbacksLoaded) {
+          liveFallbacksLoaded = true;
+          const liveModels = await getLiveFreeFallbackModels(apiKey, [failedModel, ...attemptOrder], containsImage);
+          for (const id of liveModels) {
+            if (!remainingCandidates.includes(id)) remainingCandidates.push(id);
+          }
+        }
+
+        // Try up to 3 healthy fallback models to finish the interrupted answer.
+        for (const fallbackModel of remainingCandidates.slice(0, 3)) {
+          try {
+            console.warn(`[e-Mate Auto-Mesh] Stream from ${failedModel} dropped after ${alreadyEmitted.length} chars; seamlessly continuing with ${fallbackModel}.`);
+            const contRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                model: fallbackModel,
+                messages: continuationMessages,
+                stream: false,
+                temperature: CHAT_TEMPERATURE,
+                max_tokens: MAX_CHAT_RESPONSE_TOKENS,
+              }),
+              signal: AbortSignal.timeout(20_000),
+            });
+            if (!contRes.ok) continue;
+
+            const payload = (await contRes.json()) as any;
+            const contText = extractStreamText(payload?.choices?.[0]?.message?.content);
+            if (!contText || !contText.trim()) continue;
+
+            const stripped = stripLeadingSafetyMetadata(contText).text;
+            if (!stripped || !stripped.trim() || isInternalModelOutputPrefix(stripped)) continue;
+
+            // Ensure a clean boundary if the continuation doesn't start with whitespace/punctuation.
+            const needsSpace =
+              alreadyEmitted.length > 0 &&
+              !/[\s(\[-]$/.test(alreadyEmitted) &&
+              !/^[\s.,;:!?)}\]]/.test(stripped);
+            const finalChunk = needsSpace ? ` ${stripped.trimStart()}` : stripped;
+
+            emittedText += finalChunk;
+            await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'model', model: fallbackModel })}\n\n`));
+            await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'content', text: finalChunk })}\n\n`));
+            return true;
+          } catch (contErr) {
+            console.warn(`[e-Mate Auto-Mesh] Continuation attempt with ${fallbackModel} failed:`, contErr);
+          }
+        }
+
+        return false;
+      };
+
       const consumeCandidate = async (response: Response, modelId: string) => {
         const reader = response.body?.getReader();
         if (!reader) throw new Error('Model returned no response stream.');
@@ -848,12 +923,17 @@ export async function POST(req: Request) {
             await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'model', model: modelId })}\n\n`));
           }
           if (text.trim()) hasReadableAnswer = true;
+          emittedText += text;
           await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'content', text })}\n\n`));
         };
 
         const processLine = async (line: string) => {
           const trimmed = line.trim();
-          if (!trimmed || trimmed === 'data: [DONE]' || !trimmed.startsWith('data:')) return;
+          if (!trimmed || !trimmed.startsWith('data:')) return;
+          if (trimmed === 'data: [DONE]') {
+            streamFinishedCleanly = true;
+            return;
+          }
 
           let json: any;
           try {
@@ -863,10 +943,17 @@ export async function POST(req: Request) {
           }
 
           if (json?.error) {
-            throw new Error(json.error.message || json.error || 'Model stream failed.');
+            const errMsg = typeof json.error === 'string'
+              ? json.error
+              : json.error.message || 'Model stream failed.';
+            throw new Error(errMsg);
           }
 
           const choice = json?.choices?.[0];
+          if (choice?.finish_reason === 'stop' || choice?.finish_reason === 'length') {
+            streamFinishedCleanly = true;
+          }
+
           const delta =
             extractStreamText(choice?.delta?.content) ||
             extractStreamText(choice?.delta?.text) ||
@@ -924,7 +1011,7 @@ export async function POST(req: Request) {
               new Promise<never>((_, reject) => {
                 idleTimer = setTimeout(
                   () => reject(new Error('Model stream timed out before completing.')),
-                  hasReadableAnswer ? 20_000 : 25_000
+                  hasReadableAnswer ? 30_000 : 25_000
                 );
               }),
             ]);
@@ -953,14 +1040,25 @@ export async function POST(req: Request) {
 
       try {
         while (candidateResponse && !hasReadableAnswer) {
+          const activeModel = attemptOrder[candidateIndex];
           try {
-            const result = await consumeCandidate(candidateResponse, attemptOrder[candidateIndex]);
+            const result = await consumeCandidate(candidateResponse, activeModel);
             if (result.suppressed) {
               console.warn('[e-Mate Auto-Mesh] Discarded a model response containing internal analysis or safety metadata.');
             }
           } catch (err) {
+            const errMessage = err instanceof Error ? err.message : String(err);
+            console.warn(
+              `[e-Mate Auto-Mesh] Stream error on ${activeModel} (chars=${emittedText.length}, finished=${streamFinishedCleanly}): ${errMessage}`
+            );
             if (hasReadableAnswer) {
-              await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'error', message: 'The model response was interrupted. Please try again.' })}\n\n`));
+              // If the provider already signaled completion before a trailing socket drop, finish cleanly.
+              if (streamFinishedCleanly) break;
+              // Otherwise, seamlessly continue the truncated answer using the next healthy model.
+              const continued = await continueInterruptedStream(emittedText, activeModel);
+              if (!continued) {
+                await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'error', message: 'The model response was interrupted before finishing. Click Regenerate to try again.' })}\n\n`));
+              }
               break;
             }
           }
