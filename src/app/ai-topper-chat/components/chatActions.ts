@@ -598,9 +598,7 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
             const matched = base64Attachments.find((att) => att.fileName === file.fileName);
             const b64 = matched?.data || '';
             const resolvedMime = matched?.mimeType || file.mimeType || 'application/octet-stream';
-            const fullDataUrl = b64
-              ? `data:${resolvedMime};base64,${b64}`
-              : file.data;
+            const fullDataUrl = b64 ? `data:${resolvedMime};base64,${b64}` : file.data;
 
             // Compress large image previews to a compact thumbnail so they persist safely in chat history
             let displayData = fullDataUrl;
@@ -645,9 +643,7 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
           m.id === userMsg.id ? persistedUserMsg : m
         );
         // Update React state and persist compact image thumbnails immediately
-        setMessages((prev) =>
-          prev.map((m) => (m.id === userMsg.id ? persistedUserMsg : m))
-        );
+        setMessages((prev) => prev.map((m) => (m.id === userMsg.id ? persistedUserMsg : m)));
         saveChatTranscript(targetChatId, updatedWithPreviews);
       }
 

@@ -488,13 +488,23 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
             const id = `${file.name}-${file.lastModified}-${Math.random().toString(36).slice(2, 8)}`;
             setAttachments((prev) => [
               ...prev,
-              { id, file, url, name: file.name || 'image.png', width: 800, height: 600, kind: 'image' },
+              {
+                id,
+                file,
+                url,
+                name: file.name || 'image.png',
+                width: 800,
+                height: 600,
+                kind: 'image',
+              },
             ]);
             const img = new Image();
             img.onload = () => {
               setAttachments((prev) =>
                 prev.map((a) =>
-                  a.id === id ? { ...a, width: img.naturalWidth || 800, height: img.naturalHeight || 600 } : a
+                  a.id === id
+                    ? { ...a, width: img.naturalWidth || 800, height: img.naturalHeight || 600 }
+                    : a
                 )
               );
             };
