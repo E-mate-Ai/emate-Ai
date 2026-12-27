@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://emate.live"><img src="./public/android-chrome-192x192.png" width="76" height="76" alt="e-Mate AI" /></a>
+[![e-Mate AI logo](./public/android-chrome-192x192.png?raw=true)](https://emate.live)
 
 # e-Mate AI
 
@@ -16,24 +16,30 @@
 
 Start with a question, a PDF or a chapter of notes. Use **Sprint** for a quick explanation or **Deep Dive** to work through a difficult concept. Save sources in a subject notebook so you can return to them during revision.
 
-<details>
-<summary><strong>Explore the chat workspace</strong> · Light and dark themes</summary>
+### Chat workspace
 
-<p align="center">
-  <a href="./docs/screenshots/chat-light.png"><img src="./docs/screenshots/chat-light.png" width="49%" alt="Light theme with suggested study prompts and the notebook sidebar" /></a>
-  <a href="./docs/screenshots/chat-dark.png"><img src="./docs/screenshots/chat-dark.png" width="49%" alt="Dark theme with Sprint, Flashcards, Exam Prep and Deep Dive shortcuts" /></a>
-</p>
+[![Light theme with suggested study prompts and the notebook sidebar](./docs/screenshots/chat-light.png)](./docs/screenshots/chat-light.png)
+
+<details>
+<summary>View the workspace in dark mode</summary>
+
+[![Dark theme with Sprint, Flashcards, Exam Prep and Deep Dive shortcuts](./docs/screenshots/chat-dark.png)](./docs/screenshots/chat-dark.png)
 
 </details>
 
 ### From one question to a revision plan
 
-The same optics lesson appears in both views. Answer a question about refraction in chat, then open the planner to see what to practice next.
+**01 · Practice in chat**
 
-| **01 &nbsp; Practice in chat** | **02 &nbsp; Plan your review** |
-| :--- | :--- |
-| [![A multiple-choice question about light entering glass at a 45-degree angle](./docs/screenshots/optics-quiz.png)](./docs/screenshots/optics-quiz.png) | [![The two-day optics plan with scheduled study sessions and progress tracking](./docs/screenshots/study-planner.png)](./docs/screenshots/study-planner.png) |
-| Check your answer and read the explanation. Rate your flashcards to flag difficult concepts. | Follow daily tasks, track your progress and revisit topics you missed. |
+Answer a question about refraction, check your answer and read the explanation.
+
+[![A multiple-choice question about light entering glass at a 45-degree angle](./docs/screenshots/optics-quiz.png?raw=true)](./docs/screenshots/optics-quiz.png)
+
+**02 · Plan your review**
+
+Open the two-day optics plan to see what to practice next. Track your progress and revisit topics you missed.
+
+[![Two-day optics plan with scheduled study sessions and progress tracking](./docs/screenshots/study-planner.png?raw=true)](./docs/screenshots/study-planner.png)
 
 <sub>Captured from the local app with sample study data. Select any screenshot to view it at full size.</sub>
 
