@@ -466,10 +466,7 @@ function ChatMessageBubble({
                     className="relative group overflow-hidden rounded-xl border border-zinc-200/80 shadow-sm cursor-zoom-in"
                     title={attachment.fileName || 'View image'}
                   >
-                    <NextImage
-                      unoptimized
-                      width={64}
-                      height={64}
+                    <img
                       src={imageSrc}
                       alt={attachment.fileName || 'Attached image'}
                       className="h-24 w-24 object-cover"

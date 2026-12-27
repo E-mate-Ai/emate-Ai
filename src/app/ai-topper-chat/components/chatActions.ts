@@ -597,8 +597,9 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
           attachmentPreviewData.map(async (file) => {
             const matched = base64Attachments.find((att) => att.fileName === file.fileName);
             const b64 = matched?.data || '';
+            const resolvedMime = matched?.mimeType || file.mimeType || 'application/octet-stream';
             const fullDataUrl = b64
-              ? `data:${file.mimeType || 'application/octet-stream'};base64,${b64}`
+              ? `data:${resolvedMime};base64,${b64}`
               : file.data;
 
             // Compress large image previews to a compact thumbnail so they persist safely in chat history
@@ -633,6 +634,7 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
 
             return {
               ...file,
+              mimeType: resolvedMime,
               data: displayData,
               text: matched?.text,
             };

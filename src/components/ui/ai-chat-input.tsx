@@ -186,6 +186,8 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
     const hasAttachments = attachments.length > 0;
 
     const valueRef = useRef(value);
+    const attachmentsRef = useRef<Attachment[]>(attachments);
+    attachmentsRef.current = attachments;
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const modelSelectRef = useRef<HTMLDivElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -409,28 +411,37 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
       }
     }, [value, isRecording]);
 
-    // Ensure cleanup of mic/streams on unmount
+    // Ensure cleanup of mic/streams and blob URLs on unmount ONLY.
+    // Never include `attachments` in deps — otherwise React revokes active
+    // thumbnail blob URLs every time a new file is dropped or pasted.
     useEffect(() => {
       return () => {
         stopRecording();
-        attachments.forEach((a) => URL.revokeObjectURL(a.url));
+        attachmentsRef.current.forEach((a) => URL.revokeObjectURL(a.url));
       };
-    }, [stopRecording, attachments]);
+    }, [stopRecording]);
 
     const handleSubmit = () => {
       if (value.trim() === '' && !hasAttachments) return;
+      const submittedAttachments = attachments;
       onSubmit?.(value, {
         model: selectedModel,
         effort: efforts[effortIndex],
-        attachments: attachments.map((a) => a.file),
+        attachments: submittedAttachments.map((a) => a.file),
         enhanceImagePrompts,
       });
       handleValueChange('');
-      attachments.forEach((a) => URL.revokeObjectURL(a.url));
       setAttachments([]);
       setIsModelSelectOpen(false);
       setIsAttachMenuOpen(false);
       setShowSlashMenu(false);
+      // Revoke composer preview URLs on the next tick so the browser finishes
+      // painting / handing off the files cleanly.
+      if (submittedAttachments.length > 0) {
+        window.setTimeout(() => {
+          submittedAttachments.forEach((a) => URL.revokeObjectURL(a.url));
+        }, 100);
+      }
     };
 
     const handleSelectCommand = (cmd: string) => {
@@ -473,10 +484,20 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
             /\.(png|jpe?g|webp|gif|svg|bmp|ico)$/i.test(file.name);
           const url = URL.createObjectURL(file);
           if (isImg) {
+            // Show thumbnail immediately so dropped/pasted images never stall or disappear
+            const id = `${file.name}-${file.lastModified}-${Math.random().toString(36).slice(2, 8)}`;
+            setAttachments((prev) => [
+              ...prev,
+              { id, file, url, name: file.name || 'image.png', width: 800, height: 600, kind: 'image' },
+            ]);
             const img = new Image();
-            img.onload = () =>
-              addAttachment(file, url, img.naturalWidth, img.naturalHeight, 'image');
-            img.onerror = () => addAttachment(file, url, 800, 600, 'image');
+            img.onload = () => {
+              setAttachments((prev) =>
+                prev.map((a) =>
+                  a.id === id ? { ...a, width: img.naturalWidth || 800, height: img.naturalHeight || 600 } : a
+                )
+              );
+            };
             img.src = url;
           } else {
             // PDF, DOCX, PPT, PPTX, TXT, CSV, etc. — added immediately as document
@@ -555,9 +576,16 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
         setIsDraggingOver(false);
         if (!allowAttachments) return;
 
-        const droppedFiles = Array.from(e.dataTransfer.files || []);
-        if (droppedFiles.length > 0) {
-          processFiles(droppedFiles);
+        const directFiles = Array.from(e.dataTransfer.files || []);
+        const itemFiles =
+          directFiles.length > 0
+            ? directFiles
+            : Array.from(e.dataTransfer.items || [])
+                .filter((item) => item.kind === 'file')
+                .map((item) => item.getAsFile())
+                .filter((file): file is File => Boolean(file));
+        if (itemFiles.length > 0) {
+          processFiles(itemFiles);
         }
       },
       [allowAttachments, processFiles]
