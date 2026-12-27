@@ -1,6 +1,8 @@
+import { validResult, type Result } from '../study-agent/plan';
 /** Typed, validated events shared by the chat route and transcript renderer. */
 export type ChatStreamEvent =
   | { type: 'content'; text: string }
+  | { type: 'study_pack'; result: Result }
   | { type: 'model'; model: string }
   | { type: 'citations'; citations: unknown[] }
   | { type: 'skill'; name: string }
@@ -26,7 +28,8 @@ export function isInternalModelOutputPrefix(value: string): boolean {
   return INTERNAL_OUTPUT_PREFIXES.some((pattern) => pattern.test(normalized));
 }
 
-const SAFETY_METADATA_LINE = /^\s*(?:user\s+safety|response\s+safety|moderation\s+classification|safety\s+classification)\s*:\s*[^\n]*(?:\n|$)/i;
+const SAFETY_METADATA_LINE =
+  /^\s*(?:user\s+safety|response\s+safety|moderation\s+classification|safety\s+classification)\s*:\s*[^\n]*(?:\n|$)/i;
 
 /** Remove leading, line-oriented safety labels while retaining a following answer. */
 export function stripLeadingSafetyMetadata(value: string): { text: string; removed: boolean } {
@@ -47,7 +50,13 @@ export function stripLeadingSafetyMetadata(value: string): { text: string; remov
         const parsed = JSON.parse(jsonLine[1]) as Record<string, unknown>;
         const keys = Object.keys(parsed).map((key) => key.toLowerCase().replace(/[^a-z]/g, ''));
         const isSafetyMetadata = keys.some((key) =>
-          ['usersafety', 'responsesafety', 'safety', 'safetyclassification', 'moderationresult'].includes(key)
+          [
+            'usersafety',
+            'responsesafety',
+            'safety',
+            'safetyclassification',
+            'moderationresult',
+          ].includes(key)
         );
         if (isSafetyMetadata) {
           remaining = remaining.slice(jsonLine[0].length);
@@ -67,10 +76,17 @@ export function stripLeadingSafetyMetadata(value: string): { text: string; remov
 /** Keep a fragmented JSON classifier object buffered until its first key arrives. */
 export function couldBeInternalModelOutputPrefix(value: string): boolean {
   const normalized = value.trimStart().toLowerCase();
-  if (normalized === '{' || normalized === '{"' || normalized === "{'" || normalized === '{\n') return true;
+  if (normalized === '{' || normalized === '{"' || normalized === "{'" || normalized === '{\n')
+    return true;
   return [
-    '{"user', "{'user", '{"response', "{'response", '{"safety', "{'safety",
-    '{"moderation', "{'moderation",
+    '{"user',
+    "{'user",
+    '{"response',
+    "{'response",
+    '{"safety',
+    "{'safety",
+    '{"moderation',
+    "{'moderation",
   ].some((prefix) => prefix.startsWith(normalized) || normalized.startsWith(prefix));
 }
 
@@ -91,8 +107,12 @@ export function parseChatStreamEvent(payload: string): ChatStreamEvent | null {
 
   const event = value as Record<string, unknown>;
   switch (event.type) {
+    case 'study_pack':
+      return validResult(event.result) ? { type: 'study_pack', result: event.result } : null;
     case 'content':
-      return typeof event.text === 'string' && event.text.trim() && !isInternalModelOutputPrefix(event.text)
+      return typeof event.text === 'string' &&
+        event.text.trim() &&
+        !isInternalModelOutputPrefix(event.text)
         ? { type: 'content', text: event.text }
         : null;
     case 'model':
@@ -104,9 +124,7 @@ export function parseChatStreamEvent(payload: string): ChatStreamEvent | null {
         ? { type: 'citations', citations: event.citations }
         : null;
     case 'skill':
-      return typeof event.name === 'string'
-        ? { type: 'skill', name: event.name }
-        : null;
+      return typeof event.name === 'string' ? { type: 'skill', name: event.name } : null;
     case 'skill_notice':
       return typeof event.message === 'string'
         ? { type: 'skill_notice', message: event.message }

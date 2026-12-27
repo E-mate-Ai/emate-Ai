@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Copy, Check, Download, FileCode, ChevronRight, Layers } from 'lucide-react';
+import { useState } from 'react';
+import { Copy, Check, Download, FileCode, Layers } from 'lucide-react';
 import { toast } from 'sonner';
 import { CodeFileItem } from '@/lib/multimodal/types';
 
@@ -10,10 +10,9 @@ interface CodeManifestCardProps {
   theme?: 'light' | 'dark';
 }
 
-export default function CodeManifestCard({ files, theme = 'dark' }: CodeManifestCardProps) {
+export default function CodeManifestCard({ files }: CodeManifestCardProps) {
   const [activeFileIndex, setActiveFileIndex] = useState(0);
   const [copied, setCopied] = useState(false);
-  const isDark = theme === 'dark';
 
   if (!files || files.length === 0) return null;
 
@@ -28,7 +27,9 @@ export default function CodeManifestCard({ files, theme = 'dark' }: CodeManifest
 
   const handleDownloadSingle = () => {
     // Sanitize filename to prevent path traversal
-    const safeName = currentFile.filename.replace(/^(\.\.[\/\\])+/, '').replace(/[<>:"/\\|?*]/g, '_');
+    const safeName = currentFile.filename
+      .replace(/^(\.\.[/\\])+/, '')
+      .replace(/[<>:"/\\|?*]/g, '_');
     const blob = new Blob([currentFile.content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -43,7 +44,7 @@ export default function CodeManifestCard({ files, theme = 'dark' }: CodeManifest
 
   const handleDownloadAll = () => {
     files.forEach((file) => {
-      const safeName = file.filename.replace(/^(\.\.[\/\\])+/, '').replace(/[<>:"/\\|?*]/g, '_');
+      const safeName = file.filename.replace(/^(\.\.[/\\])+/, '').replace(/[<>:"/\\|?*]/g, '_');
       const blob = new Blob([file.content], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');

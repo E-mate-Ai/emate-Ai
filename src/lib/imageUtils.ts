@@ -26,10 +26,10 @@ export async function fileToBase64DataUri(file: File): Promise<string> {
 export function isValidImageFile(file: File): boolean {
   const validMimeTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
   const validExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
-  
+
   const mimeOk = validMimeTypes.includes(file.type);
   const extOk = validExtensions.some((ext) => file.name.toLowerCase().endsWith(ext));
-  
+
   return mimeOk && extOk;
 }
 

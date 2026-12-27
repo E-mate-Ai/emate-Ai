@@ -3,10 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
-export async function DELETE(
-  _req: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
     if (!id) {
@@ -35,7 +32,7 @@ export async function DELETE(
     }
 
     return NextResponse.json({ success: true, id });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[/api/flashcards/decks/[id]] Unexpected error:', error);
     return NextResponse.json({ error: error?.message || 'Server error' }, { status: 500 });
   }

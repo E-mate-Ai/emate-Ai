@@ -1,11 +1,16 @@
-import type { StudyPlanFormData, StudyPlan, SubjectProgress } from './studyPlan';
+import type { StudyPlanFormData } from './studyPlan';
 
 export interface StudyTask {
   id: string;
   timeSlot: string;
   subject: string;
   topic: string;
-  type: 'Theory & Concepts' | 'Problem Solving' | 'Active Recall & Notes' | 'Mock Practice' | 'Quick Revision';
+  type:
+    | 'Theory & Concepts'
+    | 'Problem Solving'
+    | 'Active Recall & Notes'
+    | 'Mock Practice'
+    | 'Quick Revision';
   durationMinutes: number;
   completed: boolean;
 }
@@ -47,7 +52,10 @@ export interface StructuredPlan {
  * Intelligent algorithmic generator that guarantees a high-grade, realistic,
  * day-by-day exam schedule even if network/AI is unavailable.
  */
-export function buildStructuredStudyPlan(form: StudyPlanFormData, daysLeft: number): {
+export function buildStructuredStudyPlan(
+  form: StudyPlanFormData,
+  daysLeft: number
+): {
   structured: StructuredPlan;
   markdown: string;
 } {
@@ -88,8 +96,7 @@ export function buildStructuredStudyPlan(form: StudyPlanFormData, daysLeft: numb
   for (let i = 0; i < taskCount; i++) {
     const subj = subjects[i % subjects.length];
     const specificTopic =
-      customTopics[i % customTopics.length] ||
-      `Core High-Yield Chapter (${subj} Unit ${i + 1})`;
+      customTopics[i % customTopics.length] || `Core High-Yield Chapter (${subj} Unit ${i + 1})`;
 
     todayTasks.push({
       id: `task-${i + 1}`,
@@ -142,9 +149,7 @@ export function buildStructuredStudyPlan(form: StudyPlanFormData, daysLeft: numb
   const subjectWeight = Math.round(100 / subjects.length);
   const subjectStrategies: SubjectStrategy[] = subjects.map((subj, idx) => {
     const hoursAlloc = Number((dailyHours / subjects.length).toFixed(1));
-    const matchedTopics = customTopics.filter((t) =>
-      t.toLowerCase().includes(subj.toLowerCase())
-    );
+    const matchedTopics = customTopics.filter((t) => t.toLowerCase().includes(subj.toLowerCase()));
 
     const highYield =
       matchedTopics.length > 0
@@ -156,9 +161,12 @@ export function buildStructuredStudyPlan(form: StudyPlanFormData, daysLeft: numb
           ];
 
     const adviceByLevel: Record<string, string> = {
-      Beginner: 'Focus on NCERT / standard textbook definitions, clear basic doubts with AI Topper, and solve level-1 problems.',
-      Intermediate: 'Spend 60% of time solving moderate-to-hard problems; use blurting technique to verify formula recall.',
-      Advanced: 'Focus strictly on full-length timed tests, speed enhancement drills, and tricky edge cases.',
+      Beginner:
+        'Focus on NCERT / standard textbook definitions, clear basic doubts with AI Topper, and solve level-1 problems.',
+      Intermediate:
+        'Spend 60% of time solving moderate-to-hard problems; use blurting technique to verify formula recall.',
+      Advanced:
+        'Focus strictly on full-length timed tests, speed enhancement drills, and tricky edge cases.',
     };
 
     return {
@@ -192,7 +200,8 @@ export function buildStructuredStudyPlan(form: StudyPlanFormData, daysLeft: numb
       phase: 'Phase 2: High-Yield Problem Drill',
       timeframe: `Days ${p1 + 1} to ${p2}`,
       milestoneTitle: 'Application, Speed & Accuracy',
-      objective: 'Transition from passive review to active question-solving under timed conditions.',
+      objective:
+        'Transition from passive review to active question-solving under timed conditions.',
       actions: [
         'Solve previous 5-10 years question papers chapter-wise',
         'Take twice-weekly timed sectional tests',
@@ -227,7 +236,7 @@ export function buildStructuredStudyPlan(form: StudyPlanFormData, daysLeft: numb
   const highYieldTips = [
     'The 80/20 Rule: 80% of exam questions come from 20% of core topics. Prioritize high-frequency questions first.',
     'Active Recall over Re-reading: Test yourself using flashcards or a blank sheet of paper (blurting) instead of passive textbook reading.',
-    'Spaced Repetition: Review today\'s notes within 24 hours, then again on Day 3 and Day 7 to permanently solidify neural connections.',
+    "Spaced Repetition: Review today's notes within 24 hours, then again on Day 3 and Day 7 to permanently solidify neural connections.",
     'Error Notebook Discipline: Never make the same mistake twice. Log every mock exam error and review the log every Sunday.',
     'Exam-Simulation Blocks: Study in 90-minute uninterrupted sprints with 15-minute breaks to match official exam stamina.',
   ];
@@ -280,4 +289,3 @@ ${highYieldTips.map((tip) => `- ${tip}`).join('\n')}
     markdown,
   };
 }
-

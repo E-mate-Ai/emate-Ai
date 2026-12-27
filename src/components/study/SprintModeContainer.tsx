@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -38,18 +38,9 @@ export interface SprintResults {
   totalItems: number;
 }
 
-type SprintItem =
-  | { kind: 'mcq'; index: number }
-  | { kind: 'flashcard'; index: number };
+type SprintItem = { kind: 'mcq'; index: number } | { kind: 'flashcard'; index: number };
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;
-
-const OPTION_COLORS = [
-  { bg: 'bg-violet-50 dark:bg-violet-950/30', text: 'text-violet-700 dark:text-violet-300', border: 'border-violet-200 dark:border-violet-800' },
-  { bg: 'bg-sky-50 dark:bg-sky-950/30', text: 'text-sky-700 dark:text-sky-300', border: 'border-sky-200 dark:border-sky-800' },
-  { bg: 'bg-amber-50 dark:bg-amber-950/30', text: 'text-amber-700 dark:text-amber-300', border: 'border-amber-200 dark:border-amber-800' },
-  { bg: 'bg-rose-50 dark:bg-rose-950/30', text: 'text-rose-700 dark:text-rose-300', border: 'border-rose-200 dark:border-rose-800' },
-];
 
 /* ── Sub-components ────────────────────────────────────────────── */
 
@@ -109,7 +100,6 @@ function MCQCard({
   isDark: boolean;
 }) {
   const isCorrect = answered && selectedAnswer === question.correctAnswer;
-  const isWrong = answered && selectedAnswer !== null && selectedAnswer !== question.correctAnswer;
 
   return (
     <div className="flex flex-col h-full">
@@ -161,12 +151,17 @@ function MCQCard({
                 answered
                   ? 'cursor-default'
                   : 'cursor-pointer hover:scale-[1.01] active:scale-[0.99]',
-                showCorrect && 'border-emerald-400 dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30',
+                showCorrect &&
+                  'border-emerald-400 dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30',
                 showWrong && 'border-red-400 dark:border-red-500 bg-red-50 dark:bg-red-950/30',
-                !answered && isSelected && 'border-blue-400 dark:border-blue-500 bg-blue-50 dark:bg-blue-950/30 ring-1 ring-blue-400/30',
-                !answered && !isSelected && 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700',
+                !answered &&
+                  isSelected &&
+                  'border-blue-400 dark:border-blue-500 bg-blue-50 dark:bg-blue-950/30 ring-1 ring-blue-400/30',
+                !answered &&
+                  !isSelected &&
+                  'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700',
                 !answered && !isSelected && isDark && 'bg-white/[0.03]',
-                !answered && !isSelected && !isDark && 'bg-white',
+                !answered && !isSelected && !isDark && 'bg-white'
               )}
             >
               {/* Radio pill label */}
@@ -176,11 +171,22 @@ function MCQCard({
                   showCorrect && 'bg-emerald-500 text-white',
                   showWrong && 'bg-red-500 text-white',
                   !answered && isSelected && 'bg-blue-500 text-white',
-                  !answered && !isSelected && (isDark ? 'bg-zinc-800 text-zinc-400' : 'bg-zinc-100 text-zinc-500'),
-                  answered && !showCorrect && !showWrong && (isDark ? 'bg-zinc-800 text-zinc-500' : 'bg-zinc-100 text-zinc-400'),
+                  !answered &&
+                    !isSelected &&
+                    (isDark ? 'bg-zinc-800 text-zinc-400' : 'bg-zinc-100 text-zinc-500'),
+                  answered &&
+                    !showCorrect &&
+                    !showWrong &&
+                    (isDark ? 'bg-zinc-800 text-zinc-500' : 'bg-zinc-100 text-zinc-400')
                 )}
               >
-                {showCorrect ? <CheckCircle2 size={14} /> : showWrong ? <XCircle size={14} /> : OPTION_LABELS[i]}
+                {showCorrect ? (
+                  <CheckCircle2 size={14} />
+                ) : showWrong ? (
+                  <XCircle size={14} />
+                ) : (
+                  OPTION_LABELS[i]
+                )}
               </span>
 
               <span
@@ -190,7 +196,7 @@ function MCQCard({
                   showWrong && 'text-red-700 dark:text-red-300',
                   !answered && isSelected && 'text-blue-700 dark:text-blue-300',
                   !answered && !isSelected && 'text-zinc-700 dark:text-zinc-300',
-                  answered && !showCorrect && !showWrong && 'text-zinc-400 dark:text-zinc-500',
+                  answered && !showCorrect && !showWrong && 'text-zinc-400 dark:text-zinc-500'
                 )}
               >
                 {opt}
@@ -207,7 +213,7 @@ function MCQCard({
             'rounded-xl p-4 text-sm leading-relaxed border transition-all duration-300',
             isCorrect
               ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
-              : 'bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200',
+              : 'bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200'
           )}
         >
           <div className="flex items-start gap-2.5">
@@ -218,7 +224,7 @@ function MCQCard({
             )}
             <div>
               <span className="font-semibold">
-                {isCorrect ? 'Correct!' : 'Not quite — here\'s why:'}
+                {isCorrect ? 'Correct!' : "Not quite — here's why:"}
               </span>
               <p className="mt-1 opacity-90">{question.explanation}</p>
             </div>
@@ -284,7 +290,7 @@ function FlashcardCard({
               'absolute inset-0 w-full rounded-2xl p-6 flex flex-col items-center justify-center text-center border transition-colors duration-200',
               isDark
                 ? 'bg-gradient-to-br from-zinc-900 to-zinc-950 border-zinc-800'
-                : 'bg-gradient-to-br from-white to-zinc-50 border-zinc-200',
+                : 'bg-gradient-to-br from-white to-zinc-50 border-zinc-200'
             )}
             style={{
               backfaceVisibility: 'hidden',
@@ -292,10 +298,7 @@ function FlashcardCard({
               transition: 'transform 0.5s cubic-bezier(0.4, 0, 0.2, 1)',
             }}
           >
-            <Sparkles
-              size={20}
-              className="mb-3 text-indigo-400 dark:text-indigo-500 opacity-60"
-            />
+            <Sparkles size={20} className="mb-3 text-indigo-400 dark:text-indigo-500 opacity-60" />
             <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-3">
               Concept
             </p>
@@ -313,7 +316,7 @@ function FlashcardCard({
             className={cn(
               'absolute inset-0 w-full rounded-2xl p-6 flex flex-col items-center justify-center text-center border transition-colors duration-200',
               'bg-gradient-to-br from-indigo-50 to-violet-50 dark:from-indigo-950/40 dark:to-violet-950/40',
-              'border-indigo-200 dark:border-indigo-800',
+              'border-indigo-200 dark:border-indigo-800'
             )}
             style={{
               backfaceVisibility: 'hidden',
@@ -363,9 +366,7 @@ function SprintComplete({
   onRestart: () => void;
 }) {
   const scorePct =
-    results.mcqTotal > 0
-      ? Math.round((results.mcqCorrect / results.mcqTotal) * 100)
-      : null;
+    results.mcqTotal > 0 ? Math.round((results.mcqCorrect / results.mcqTotal) * 100) : null;
 
   return (
     <div className="flex flex-col items-center justify-center h-full text-center px-6">
@@ -379,9 +380,7 @@ function SprintComplete({
       >
         <Trophy size={28} className="text-indigo-500" />
       </div>
-      <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 mb-1">
-        Sprint Complete!
-      </h3>
+      <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 mb-1">Sprint Complete!</h3>
       <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-6">
         You reviewed all {results.totalItems} items
       </p>
@@ -396,9 +395,7 @@ function SprintComplete({
               borderColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)',
             }}
           >
-            <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
-              {scorePct}%
-            </p>
+            <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">{scorePct}%</p>
             <p className="text-[10px] font-medium text-zinc-400 dark:text-zinc-500 mt-0.5">
               MCQ Score
             </p>
@@ -464,8 +461,12 @@ export default function SprintModeContainer({
 
   const completedCount = useMemo(() => {
     let count = 0;
-    questions.forEach((q) => { if (mcqRevealed.has(q.id)) count++; });
-    flashcards.forEach((fc) => { if (flashcardReviewed.has(fc.id)) count++; });
+    questions.forEach((q) => {
+      if (mcqRevealed.has(q.id)) count++;
+    });
+    flashcards.forEach((fc) => {
+      if (flashcardReviewed.has(fc.id)) count++;
+    });
     return count;
   }, [mcqRevealed, flashcardReviewed, questions, flashcards]);
 
@@ -484,7 +485,7 @@ export default function SprintModeContainer({
     if (isComplete && onComplete) {
       const results: SprintResults = {
         mcqCorrect: questions.filter(
-          (q) => mcqRevealed.has(q.id) && mcqAnswers[q.id] === q.correctAnswer,
+          (q) => mcqRevealed.has(q.id) && mcqAnswers[q.id] === q.correctAnswer
         ).length,
         mcqTotal: questions.length,
         flashcardsReviewed: flashcards.filter((fc) => flashcardReviewed.has(fc.id)).length,
@@ -504,23 +505,20 @@ export default function SprintModeContainer({
       setMcqAnswers((prev) => ({ ...prev, [questionId]: answerIdx }));
       setMcqRevealed((prev) => new Set(prev).add(questionId));
     },
-    [mcqRevealed],
+    [mcqRevealed]
   );
 
   // ── Flashcard Handlers ─────────────────────────────────────────
 
-  const handleFlashcardFlip = useCallback(
-    (cardId: string) => {
-      setFlashcardFlipped((prev) => {
-        const next = new Set(prev);
-        if (next.has(cardId)) next.delete(cardId);
-        else next.add(cardId);
-        return next;
-      });
-      setFlashcardReviewed((prev) => new Set(prev).add(cardId));
-    },
-    [],
-  );
+  const handleFlashcardFlip = useCallback((cardId: string) => {
+    setFlashcardFlipped((prev) => {
+      const next = new Set(prev);
+      if (next.has(cardId)) next.delete(cardId);
+      else next.add(cardId);
+      return next;
+    });
+    setFlashcardReviewed((prev) => new Set(prev).add(cardId));
+  }, []);
 
   // ── Navigation ─────────────────────────────────────────────────
 
@@ -563,11 +561,7 @@ export default function SprintModeContainer({
     >
       {/* ── Top bar: progress + nav ─────────────────────────────── */}
       <div className="px-5 pt-4 pb-3 border-b border-zinc-100 dark:border-zinc-800/60">
-        <ProgressBar
-          current={completedCount}
-          total={totalItems}
-          isDark={isDark}
-        />
+        <ProgressBar current={completedCount} total={totalItems} isDark={isDark} />
 
         {/* Navigation arrows */}
         {totalItems > 1 && (
@@ -579,7 +573,7 @@ export default function SprintModeContainer({
                 'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all',
                 currentItemIdx === 0
                   ? 'opacity-30 cursor-not-allowed'
-                  : 'cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800',
+                  : 'cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800'
               )}
               style={{ color: isDark ? '#a1a1aa' : '#71717a' }}
             >
@@ -604,7 +598,7 @@ export default function SprintModeContainer({
                           ? 'bg-indigo-400'
                           : isDark
                             ? 'bg-zinc-700'
-                            : 'bg-zinc-300',
+                            : 'bg-zinc-300'
                     )}
                   />
                 );
@@ -618,7 +612,7 @@ export default function SprintModeContainer({
                 'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all',
                 currentItemIdx === totalItems - 1
                   ? 'opacity-30 cursor-not-allowed'
-                  : 'cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800',
+                  : 'cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800'
               )}
               style={{ color: isDark ? '#a1a1aa' : '#71717a' }}
             >
@@ -635,7 +629,7 @@ export default function SprintModeContainer({
           <SprintComplete
             results={{
               mcqCorrect: questions.filter(
-                (q) => mcqRevealed.has(q.id) && mcqAnswers[q.id] === q.correctAnswer,
+                (q) => mcqRevealed.has(q.id) && mcqAnswers[q.id] === q.correctAnswer
               ).length,
               mcqTotal: questions.length,
               flashcardsReviewed: flashcards.filter((fc) => flashcardReviewed.has(fc.id)).length,

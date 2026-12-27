@@ -3,7 +3,7 @@ import Link from 'next/link';
 import AppLayout from '@/components/AppLayout';
 import PublicFooter from '@/components/PublicFooter';
 import Script from 'next/script';
-import { Mail, Phone, MapPin, Sparkles, Clock, MessageSquare } from 'lucide-react';
+import { Mail, Phone, MapPin, Sparkles } from 'lucide-react';
 import Breadcrumbs from '@/components/Breadcrumbs';
 import ContactForm from './ContactForm';
 
@@ -40,9 +40,7 @@ export const metadata: Metadata = {
 };
 
 const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  process.env.NEXT_PUBLIC_APP_URL ||
-  'https://emate.live';
+  process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://emate.live';
 
 export default function ContactPage() {
   const contactSchema = {
@@ -89,7 +87,8 @@ export default function ContactPage() {
           </h1>
 
           <p className="mt-4 text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
-            Need help with your account, syllabus uploads, or institutional integration? Reach out to our team directly. We prioritize student learning and respond promptly.
+            Need help with your account, syllabus uploads, or institutional integration? Reach out
+            to our team directly. We prioritize student learning and respond promptly.
           </p>
 
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -98,7 +97,9 @@ export default function ContactPage() {
                 <Mail size={16} className="text-blue-600 dark:text-blue-400" />
                 <span>Email Support</span>
               </div>
-              <p className="mt-1 text-xs text-zinc-500">For account, billing, and technical questions</p>
+              <p className="mt-1 text-xs text-zinc-500">
+                For account, billing, and technical questions
+              </p>
               <a
                 href="mailto:support@emate.live"
                 className="mt-3 inline-block text-sm font-semibold text-blue-600 hover:underline dark:text-blue-400"
@@ -112,7 +113,9 @@ export default function ContactPage() {
                 <Phone size={16} className="text-blue-600 dark:text-blue-400" />
                 <span>Phone Assistance</span>
               </div>
-              <p className="mt-1 text-xs text-zinc-500">Monday to Saturday: 9:00 AM – 7:00 PM IST</p>
+              <p className="mt-1 text-xs text-zinc-500">
+                Monday to Saturday: 9:00 AM – 7:00 PM IST
+              </p>
               <a
                 href="tel:+918860911070"
                 className="mt-3 inline-block text-sm font-semibold text-blue-600 hover:underline dark:text-blue-400"
@@ -127,8 +130,10 @@ export default function ContactPage() {
                 <span>Headquarters & Mailing Address</span>
               </div>
               <p className="mt-2 text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">
-                e-Mate AI Technologies<br />
-                Plot 42, Sector 18, Institutional Area<br />
+                e-Mate AI Technologies
+                <br />
+                Plot 42, Sector 18, Institutional Area
+                <br />
                 Gurugram, Delhi NCR 122015, India
               </p>
             </div>

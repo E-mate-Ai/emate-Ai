@@ -149,8 +149,12 @@ export default function QuizHistoryTable() {
                       <div className="w-10 h-10 rounded-xl bg-card-hover text-text-muted flex items-center justify-center mb-1">
                         <BookOpen size={18} strokeWidth={1.75} />
                       </div>
-                      <p className="text-sm font-semibold font-display text-text-primary">No quiz sessions found</p>
-                      <p className="text-xs text-text-muted">Start a practice quiz in study mode to track your session results.</p>
+                      <p className="text-sm font-semibold font-display text-text-primary">
+                        No quiz sessions found
+                      </p>
+                      <p className="text-xs text-text-muted">
+                        Start a practice quiz in study mode to track your session results.
+                      </p>
                     </div>
                   </td>
                 </tr>

@@ -5,18 +5,15 @@
 import {
   TaskType,
   OutputModality,
-  UnifiedModelMetadata,
   UnifiedGenerationResult,
   OutputBlock,
   TextOutputBlock,
   ImageOutputBlock,
   CodeOutputBlock,
-  StructuredDataOutputBlock,
-  FileOutputBlock,
   StatusOutputBlock,
   ErrorOutputBlock,
 } from './types';
-import { resolveModelForTask, getModelMetadata } from './registry';
+import { resolveModelForTask } from './registry';
 import { getProviderAdapter } from './adapters';
 
 export interface OrchestrationRequest {
@@ -51,9 +48,10 @@ export function classifyTask(
   explicitType?: TaskType
 ): { taskType: TaskType; targetModality: OutputModality; hasVisionInput: boolean } {
   const hasVisionInput = Boolean(
-    attachments?.some((att) =>
-      att.mimeType?.startsWith('image/') ||
-      /\.(png|jpe?g|webp|gif|svg)$/i.test(att.fileName || '')
+    attachments?.some(
+      (att) =>
+        att.mimeType?.startsWith('image/') ||
+        /\.(png|jpe?g|webp|gif|svg)$/i.test(att.fileName || '')
     )
   );
 
@@ -80,8 +78,12 @@ export function classifyTask(
   const isImagePrompt =
     p.startsWith('/image') ||
     p.startsWith('/img') ||
-    /\b(?:gen(?:erate|rate|arate|arte)|create|make|draw|paint|render|illustrate|design|produce|show me)\b.{0,100}\b(?:image|picture|photo|illustration|drawing|visual|graphic|artwork)s?\b/i.test(p) ||
-    /\b(?:image|picture|photo|illustration|drawing|visual|artwork)s?\s+(?:of|for|about)\b/i.test(p) ||
+    /\b(?:gen(?:erate|rate|arate|arte)|create|make|draw|paint|render|illustrate|design|produce|show me)\b.{0,100}\b(?:image|picture|photo|illustration|drawing|visual|graphic|artwork)s?\b/i.test(
+      p
+    ) ||
+    /\b(?:image|picture|photo|illustration|drawing|visual|artwork)s?\s+(?:of|for|about)\b/i.test(
+      p
+    ) ||
     /^\s*(?:please\s+)?(?:draw|paint|illustrate)\s+(?:(?:me|a|an|the)\s+)?[a-z]/i.test(p) ||
     /\b(?:photorealistic|photo realistic)\s+(?:image|picture|photo)\b/i.test(p);
 
@@ -91,8 +93,9 @@ export function classifyTask(
 
   // 2. Code Generation Intent
   const isCodePrompt =
-    /\b(write (the )?(code|script|function|component|program|api)|implement (in |a )?(typescript|javascript|python|java|c\+\+|html|css|sql|rust|go)|multi-file project|scaffold (a )?project)\b/i.test(p) ||
-    /```[\s\S]*```/.test(prompt);
+    /\b(write (the )?(code|script|function|component|program|api)|implement (in |a )?(typescript|javascript|python|java|c\+\+|html|css|sql|rust|go)|multi-file project|scaffold (a )?project)\b/i.test(
+      p
+    ) || /```[\s\S]*```/.test(prompt);
 
   if (isCodePrompt) {
     return { taskType: 'coding', targetModality: 'code', hasVisionInput };
@@ -100,7 +103,9 @@ export function classifyTask(
 
   // 3. Structured Data Intent
   const isStructuredDataPrompt =
-    /\b(output (as |in )?(json|csv|yaml)|format as json|generate a csv|database schema|json array|tabular data)\b/i.test(p);
+    /\b(output (as |in )?(json|csv|yaml)|format as json|generate a csv|database schema|json array|tabular data)\b/i.test(
+      p
+    );
 
   if (isStructuredDataPrompt) {
     return { taskType: 'structured_data', targetModality: 'structured_data', hasVisionInput };
@@ -108,7 +113,9 @@ export function classifyTask(
 
   // 4. Document / Study Guide Generation Intent
   const isDocPrompt =
-    /\b(study guide|revision sheet|summary notes|chapter outline|comprehensive syllabus notes|executive summary)\b/i.test(p);
+    /\b(study guide|revision sheet|summary notes|chapter outline|comprehensive syllabus notes|executive summary)\b/i.test(
+      p
+    );
 
   if (isDocPrompt) {
     return { taskType: 'document_generation', targetModality: 'document', hasVisionInput };
@@ -124,9 +131,10 @@ export function extractCodeBlocks(text: string): {
   cleanText: string;
   codeBlocks: Array<{ language: string; code: string; filename?: string }>;
 } {
-  const codeRegex = /```([a-zA-Z0-9_-]+)?(?:\s+(?:filename=([^\n]+)|([a-zA-Z0-9_.-]+)))?\n([\s\S]*?)```/g;
+  const codeRegex =
+    /```([a-zA-Z0-9_-]+)?(?:\s+(?:filename=([^\n]+)|([a-zA-Z0-9_.-]+)))?\n([\s\S]*?)```/g;
   const blocks: Array<{ language: string; code: string; filename?: string }> = [];
-  let cleanText = text;
+  const cleanText = text;
 
   let match;
   while ((match = codeRegex.exec(text)) !== null) {
@@ -146,7 +154,7 @@ export async function orchestrateGeneration(
   request: OrchestrationRequest
 ): Promise<UnifiedGenerationResult> {
   const taskId = request.taskId || `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  const { taskType, targetModality, hasVisionInput } = classifyTask(
+  const { taskType, hasVisionInput } = classifyTask(
     request.prompt,
     request.attachments,
     request.explicitTaskType
@@ -209,7 +217,7 @@ export async function orchestrateGeneration(
         fallbackFromModel: resolution.fallbackOccurred ? request.requestedModelId : undefined,
         blocks,
       };
-    } catch (err: any) {
+    } catch (err) {
       const errorBlock: ErrorOutputBlock = {
         id: `${taskId}-err`,
         type: 'error',
@@ -233,9 +241,10 @@ export async function orchestrateGeneration(
 
   // 3. Execute Text / Code / Structured Generation Pipeline
   try {
-    const messages = request.messages && request.messages.length > 0
-      ? request.messages
-      : [{ role: 'user' as const, content: request.prompt }];
+    const messages =
+      request.messages && request.messages.length > 0
+        ? request.messages
+        : [{ role: 'user' as const, content: request.prompt }];
 
     const textResult = await adapter.generateText({
       model: selectedModel,
@@ -254,7 +263,9 @@ export async function orchestrateGeneration(
         language: primaryCode.language,
         code: primaryCode.code,
         files: codeBlocks.map((b) => ({
-          filename: b.filename || `snippet.${b.language === 'typescript' ? 'ts' : b.language === 'python' ? 'py' : 'txt'}`,
+          filename:
+            b.filename ||
+            `snippet.${b.language === 'typescript' ? 'ts' : b.language === 'python' ? 'py' : 'txt'}`,
           language: b.language,
           content: b.code,
         })),
@@ -281,7 +292,7 @@ export async function orchestrateGeneration(
       blocks,
       usage: textResult.usage,
     };
-  } catch (err: any) {
+  } catch (err) {
     const errorBlock: ErrorOutputBlock = {
       id: `${taskId}-err`,
       type: 'error',

@@ -1,8 +1,9 @@
 'use client';
+import NextImage from 'next/image';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Sparkles, Zap, Shield, Users, GraduationCap } from 'lucide-react';
+import { Sparkles, Zap, Shield, Users, GraduationCap } from 'lucide-react';
 import { useGeoCurrency } from '@/hooks/useGeoCurrency';
 import RazorpayCheckout from '@/components/RazorpayCheckout';
 import { createClient } from '@/lib/supabase/client';
@@ -48,7 +49,10 @@ const TIERS: Tier[] = [
     inr: { monthly: 489, annual: 4699 },
     usd: { monthly: 8, annual: 79 },
     features: [
-      { text: 'Full access to Claude 3.5 Sonnet, DeepSeek R1 & GPT-4o', icon: <Sparkles size={15} /> },
+      {
+        text: 'Full access to Claude 3.5 Sonnet, DeepSeek R1 & GPT-4o',
+        icon: <Sparkles size={15} />,
+      },
       { text: 'Higher usage limits than Plus plan', icon: <Zap size={15} /> },
       { text: 'Access to Canvas & notebook study tools', icon: <Sparkles size={15} /> },
     ],
@@ -144,7 +148,10 @@ export default function UpgradeClient() {
             {user && (
               <div className="flex items-center gap-2.5 pl-4 border-l border-zinc-200 dark:border-zinc-800">
                 {user.avatar ? (
-                  <img
+                  <NextImage
+                    unoptimized
+                    width={64}
+                    height={64}
                     src={user.avatar}
                     alt={`${user.name}'s profile avatar`}
                     className="w-8 h-8 rounded-full object-cover ring-2 ring-zinc-200 dark:ring-zinc-800"
@@ -262,9 +269,7 @@ export default function UpgradeClient() {
                 <div className="mb-6">
                   <div className="flex items-baseline gap-1.5">
                     <span className="text-4xl font-bold tracking-tight">{priceFor(tier)}</span>
-                    <span className="text-sm text-zinc-500 dark:text-zinc-400">
-                      / mo
-                    </span>
+                    <span className="text-sm text-zinc-500 dark:text-zinc-400">/ mo</span>
                   </div>
                   {annual && (
                     <p className="mt-1 text-xs text-zinc-400 dark:text-zinc-500">
@@ -292,7 +297,15 @@ export default function UpgradeClient() {
                 <div className="mt-auto">
                   {isINR ? (
                     <RazorpayCheckout
-                      amount={annual ? (isINR ? tier.inr.annual / 12 : tier.usd.annual) : (isINR ? tier.inr.monthly : tier.usd.monthly)}
+                      amount={
+                        annual
+                          ? isINR
+                            ? tier.inr.annual / 12
+                            : tier.usd.annual
+                          : isINR
+                            ? tier.inr.monthly
+                            : tier.usd.monthly
+                      }
                       planTier={tier.id === 'ultra' ? 'scale' : 'growth'}
                       className={`w-full py-2.5 rounded-full text-sm font-semibold transition-all ${
                         isFeatured

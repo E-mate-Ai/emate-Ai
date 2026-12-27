@@ -39,19 +39,24 @@ export function setGuestModeEnabled(enabled: boolean) {
     if (enabled) {
       try {
         window.localStorage?.setItem(GUEST_MODE_KEY, 'true');
-      } catch {}
+      } catch {
+        /* Optional operation, continue on failure. */
+      }
       document.cookie = `${GUEST_MODE_COOKIE}=true; path=/; max-age=31536000; SameSite=Lax${secureFlag}`;
     } else {
       try {
         window.localStorage?.removeItem(GUEST_MODE_KEY);
-      } catch {}
+      } catch {
+        /* Optional operation, continue on failure. */
+      }
       document.cookie = `${GUEST_MODE_COOKIE}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT${secureFlag}`;
     }
     window.dispatchEvent(new Event('nk-guest-mode-change'));
-  } catch {}
+  } catch {
+    /* Optional operation, continue on failure. */
+  }
 }
 
 export function clearGuestModeEnabled() {
   setGuestModeEnabled(false);
 }
-

@@ -32,10 +32,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = `${razorpay_order_id}|${razorpay_payment_id}`;
-    const expectedSignature = crypto
-      .createHmac('sha256', secret)
-      .update(body)
-      .digest('hex');
+    const expectedSignature = crypto.createHmac('sha256', secret).update(body).digest('hex');
 
     const expectedBuf = Buffer.from(expectedSignature);
     const receivedBuf = Buffer.from(razorpay_signature);

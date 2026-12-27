@@ -1,224 +1,145 @@
 <div align="center">
 
-<img src="./public/asset/images/ematelogo.png" alt="e-Mate AI Logo" width="120" />
+<a href="https://emate.live"><img src="./public/android-chrome-192x192.png" width="76" height="76" alt="e-Mate AI" /></a>
 
 # e-Mate AI
 
-### The AI Study Platform for Flashcards, Quizzes & Structured Learning
+**Turn your notes into flashcards, practice quizzes and a study plan.**
 
-Turn your notes into flashcards, quizzes, and structured learning workflows — powered by AI.
-
-[![Website](https://img.shields.io/badge/Website-emate--ai.vercel.app-2563EB?style=for-the-badge)](https://emate-ai.vercel.app)
-[![Status](https://img.shields.io/badge/Status-In%20Development-orange?style=for-the-badge)]()
-[![License](https://img.shields.io/badge/License-MIT-black?style=for-the-badge)]()
-
-[Live Demo](https://emate-ai.vercel.app) · [Report a Bug](#) · [Request a Feature](#)
+[Open e-Mate ↗](https://emate.live) &nbsp; · &nbsp; [Product tour](#product-tour) &nbsp; · &nbsp; [Run locally](#run-locally) &nbsp; · &nbsp; [Contact](https://emate.live/contact)
 
 </div>
 
----
+[![The e-Mate flashcard workspace with a sample deck, topic input and PDF upload](./docs/screenshots/flashcards.png)](./docs/screenshots/flashcards.png)
 
-## Table of Contents
+## Product tour
 
-- [About](#about)
-- [Features](#features)
-- [How It Works](#how-it-works)
-- [Tech Stack](#tech-stack)
-- [Getting Started](#getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Installation](#installation)
-  - [Environment Variables](#environment-variables)
-  - [Running Locally](#running-locally)
-- [Admin Workspace](#admin-workspace)
-- [Project Structure](#project-structure)
-- [Pricing](#pricing)
-- [Roadmap](#roadmap)
-- [Contributing](#contributing)
-- [Security](#security)
-- [License](#license)
-- [Contact](#contact)
+Start with a question, a PDF or a chapter of notes. Use **Sprint** for a quick explanation or **Deep Dive** to work through a difficult concept. Save sources in a subject notebook so you can return to them during revision.
 
----
+<details>
+<summary><strong>Explore the chat workspace</strong> · Light and dark themes</summary>
 
-## About
+<p align="center">
+  <a href="./docs/screenshots/chat-light.png"><img src="./docs/screenshots/chat-light.png" width="49%" alt="Light theme with suggested study prompts and the notebook sidebar" /></a>
+  <a href="./docs/screenshots/chat-dark.png"><img src="./docs/screenshots/chat-dark.png" width="49%" alt="Dark theme with Sprint, Flashcards, Exam Prep and Deep Dive shortcuts" /></a>
+</p>
 
-**e-Mate AI** is an AI-powered study workspace built for students and fast-moving technical teams. It helps you convert raw notes, PDFs, and syllabi into interactive flashcards, quizzes, and structured study workflows — so you spend less time re-reading and more time actually understanding.
+</details>
 
-Instead of manually organizing notes into revision material, e-Mate lets you describe what you want in plain language (e.g. *"Create a flashcard and summary workflow from my uploaded OS notes"*) and builds it for you inside a visual, sandboxed workflow builder.
+### From one question to a revision plan
 
-The project is currently **in active development**. Features, pricing, and the interface are evolving quickly — feedback and contributions are welcome.
+The same optics lesson appears in both views. Answer a question about refraction in chat, then open the planner to see what to practice next.
 
----
+| **01 &nbsp; Practice in chat** | **02 &nbsp; Plan your review** |
+| :--- | :--- |
+| [![A multiple-choice question about light entering glass at a 45-degree angle](./docs/screenshots/optics-quiz.png)](./docs/screenshots/optics-quiz.png) | [![The two-day optics plan with scheduled study sessions and progress tracking](./docs/screenshots/study-planner.png)](./docs/screenshots/study-planner.png) |
+| Check your answer and read the explanation. Rate your flashcards to flag difficult concepts. | Follow daily tasks, track your progress and revisit topics you missed. |
 
-## Features
+<sub>Captured from the local app with sample study data. Select any screenshot to view it at full size.</sub>
 
-- **Text-to-Workflow Builder** — Describe what you want in natural language and preview the generated study workflow before running it.
-- **AI-Generated Flashcards & Quizzes** — Automatically generate revision material from uploaded notes or PDFs.
-- **PDF & Notes Summarization** — Condense long documents into digestible summaries.
-- **RAG Notebooks** — Build notebooks that let AI reference and reason over your own uploaded material.
-- **Multi-Model Support** — Choose the underlying model per task (e.g. Gemini, GPT-4o, Claude 3.5 Sonnet), with BYOK (Bring Your Own Key) support via OpenRouter.
-- **Agentic Workflows** — Chain multiple study actions (summarize → generate flashcards → quiz) into a single automated flow.
-- **Voice Studying** *(in progress)* — Hands-free study mode for reviewing material on the go.
+## Try the study agent
 
----
+> [!NOTE]
+> The combined study workflow shown here is available in this checkout and has not yet been deployed to [emate.live](https://emate.live).
 
-## How It Works
+Attach your optics notes and try this request.
 
-1. **Upload** your notes, PDFs, or syllabus.
-2. **Describe** the workflow you want, or pick from a template (flashcards, quiz, summary).
-3. **Preview** the generated workflow in a sandboxed environment before running it.
-4. **Run** the workflow and study using the generated flashcards, quizzes, or summaries.
-5. **Iterate** — refine prompts or notebooks as your syllabus evolves.
+> /agent Create a two-day study plan, a quiz and flashcards on reflection and refraction. Export a PDF.
 
----
+Take the quiz in chat, open the deck in **Flashcards** and download the PDF from the **Library**. If you already have an active plan, e-Mate keeps it and displays the new schedule in chat.
 
-## Tech Stack
+| Command | Example | Purpose |
+| --- | --- | --- |
+| `/agent` | `/agent Make a quiz and flashcards on cell division` | Create several study materials in one request. |
+| `/verify` | `/verify Does light slow down in glass?` | Ask for a second review of a claim or a previous answer. |
+| `/web` | `/web Find the latest SAT test dates` | Search public sources when Brave Search is configured. |
 
-> Update this section with your actual stack — the items below are inferred from the public site and marked accordingly.
+The agent checks question counts, answer choices and quoted passages. It also requests a second model review. If the review is unavailable, the draft is marked unverified. A matching quote confirms the words appear in a source. Check the original passage before relying on the conclusion.
 
-| Layer | Technology |
-|---|---|
-| Frontend | Next.js (React) |
-| Styling | _add here (e.g. Tailwind CSS)_ |
-| Backend / API | _add here_ |
-| AI Models | Gemini 2.0 Flash, GPT-4o / GPT-4o-mini, Claude 3.5 Sonnet (via OpenRouter, BYOK supported) |
-| Database | _add here_ |
-| Hosting | Vercel |
-| Auth | _add here_ |
+**Exports** include PDF, Word (.docx), PowerPoint (.pptx), Excel XML (.xls), CSV and Markdown. Files in the Library are stored in the current browser. Download a copy before clearing site data or switching devices.
 
----
+## Run locally
 
-## Getting Started
+Use **Node.js 22** and npm. You’ll need a development Supabase project and an OpenRouter key for AI responses.
 
-Follow these steps to set up e-Mate AI locally for development.
-
-### Prerequisites
-
-- Node.js (v18 or higher recommended)
-- npm / pnpm / yarn
-- An OpenRouter API key (or relevant LLM provider key) for AI features
-
-### Installation
+### 1. Install dependencies
 
 ```bash
-# Clone the repository
-git clone https://github.com/<your-username>/emate-ai.git
-
-# Move into the project directory
-cd emate-ai
-
-# Install dependencies
-npm install
+git clone https://github.com/E-mate-Ai/emate-Ai.git
+cd emate-Ai
+npm ci --legacy-peer-deps
+cp .env.example .env.local
 ```
 
-### Environment Variables
+### 2. Configure the workspace
 
-Create a `.env.local` file in the root directory and add the following:
+Apply the [Supabase migrations](./supabase/migrations) in filename order to your development project. The migrations set up profiles, notebooks, chat history, document search and flashcard progress.
 
-```env
-NEXT_PUBLIC_APP_URL=https://emate.live
-NEXT_PUBLIC_SITE_URL=https://emate.live
-OPENROUTER_API_KEY=your_api_key_here
-DATABASE_URL=your_database_url_here
-# Add any additional keys your integrations require
+Edit `.env.local` and replace the example values below. Leave unused optional keys empty.
+
+```dotenv
+NEXT_PUBLIC_APP_URL=http://localhost:4028
+NEXT_PUBLIC_SITE_URL=http://localhost:4028
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+OPENROUTER_API_KEY=your-openrouter-key
 ```
 
-> Never commit your `.env.local` file. Make sure it's listed in `.gitignore`.
+Keep provider credentials and the Supabase service role key on the server. Never put them in a `NEXT_PUBLIC_` variable or commit `.env.local`.
 
-### Running Locally
+### 3. Start the app
 
 ```bash
 npm run dev
 ```
 
-The app will be available at `http://localhost:4028`.
+Open [localhost:4028](http://localhost:4028) and start a guest session. To check the full workflow, try the optics example above and open the generated PDF.
 
-## Admin Workspace
+<details>
+<summary><strong>Optional integrations</strong></summary>
 
-The admin workspace provides separate pages for overview, activity, users, system health, model routing, and feature controls. See the [Admin Workspace Guide](./docs/admin-workspace.md) for access configuration, the settings database migration, and the effect of each control.
+| Setting | Enables |
+| --- | --- |
+| `OPENROUTER_SERVER_FREE_KEY` | A dedicated server key for free-model requests. Chat falls back to `OPENROUTER_API_KEY` when this is unset. |
+| `GEMINI_API_KEY` | Gemini embeddings for document retrieval. Local embeddings are available as a fallback. |
+| `BRAVE_SEARCH_API_KEY` | Web research for explicit `/web` queries without attachments. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-side administration and guest accounting. |
+| `EMATE_GUEST_LEDGER=true` | Server-side guest credit tracking after the [guest usage migration](./supabase/migrations/20261227000100_guest_usage.sql) is installed. |
 
-Admin settings are stored in Supabase. Production settings writes require `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and the migration at `supabase/migrations/20261011000000_admin_settings.sql`. Keep the service role key server-side; never expose it through a `NEXT_PUBLIC_` variable or commit it.
+See the [agent rollout guide](./docs/agent-rollout.md) for feature flags, provider limits and verification steps.
 
----
+</details>
 
-## Project Structure
+## Installer distribution
 
+[Download Manager setup and API reference](docs/download-manager.md) covers private installer storage, verification, publishing, rollback and permanent Windows, macOS and Android download links.
+
+## Development
+
+e-Mate uses Next.js 15 with the App Router, React 19, TypeScript and Tailwind CSS. Supabase provides authentication and PostgreSQL storage with pgvector. OpenRouter handles model access and fallback routing.
+
+| Directory | Responsibility |
+| --- | --- |
+| [src/app](./src/app) | Product screens and [API routes](./src/app/api) |
+| [src/components](./src/components) | Shared interface components and study tools |
+| [src/lib/study-agent](./src/lib/study-agent) | Request planning, review, learning history and file creation |
+| [src/lib/ingestion](./src/lib/ingestion) and [src/lib/retrieval](./src/lib/retrieval) | Document parsing, indexing and search |
+| [tests](./tests) | Agent, streaming, storage and browser regression tests |
+
+Run the same application checks used by [continuous integration](./.github/workflows/verify.yml).
+
+```bash
+npm run type-check
+npm run lint
+npm run test:agent-skills
+npm run test:chat-stream
+npm run build
 ```
-emate-ai/
-├── app/                # Application routes and pages
-├── components/         # Reusable UI components
-├── lib/                # Utility functions, API clients, helpers
-├── public/             # Static assets (logo, icons, images)
-├── styles/             # Global styles
-├── .env.local          # Local environment variables (not committed)
-└── README.md
-```
 
-> Adjust this to match your actual folder layout.
+The [admin guide](./docs/admin-workspace.md) covers access and model configuration. The [rollout guide](./docs/agent-rollout.md) includes the optional browser test and database checks.
 
----
+## Support and contributions
 
-## Pricing
+[Report a bug or suggest a feature](https://github.com/E-mate-Ai/emate-Ai/issues). For bugs, include the steps to reproduce, the expected result and what happened. Remove private notes, account details and API keys from examples.
 
-| Plan | Price | Best For |
-|---|---|---|
-| **Free** | $0 | Getting started with basic notebook uploads and daily queries |
-| **Growth** | $8 / seat / month | Power learners who want full RAG, active agents, and unlimited momentum |
-| **Scale** | $25 / seat / month | Teams and enterprises needing dedicated infrastructure and SSO |
-
-Full pricing details available at [emate.live](https://emate.live/#pricing).
-
----
-
-## Roadmap
-
-- [ ] Public launch
-- [ ] Voice-based hands-free studying
-- [ ] Mobile app
-- [ ] Team/classroom collaboration features
-- [ ] More granular agent controls and simulation logs
-- [ ] Expanded model marketplace
-
-> This roadmap is subject to change as the product evolves.
-
----
-
-## Contributing
-
-Contributions, issues, and feature requests are welcome.
-
-1. Fork the project
-2. Create your feature branch (`git checkout -b feature/your-feature`)
-3. Commit your changes (`git commit -m "Add: your feature"`)
-4. Push to the branch (`git push origin feature/your-feature`)
-5. Open a Pull Request
-
-Please open an issue first to discuss significant changes before submitting a PR.
-
----
-
-## Security
-
-If you discover a security vulnerability, please **do not** open a public issue. Instead, email **support@emate.live** directly with details, and we will respond as soon as possible.
-
----
-
-## License
-
-This project is licensed under the MIT License — see the [LICENSE](./LICENSE) file for details.
-
-> Replace this with your actual license if different (e.g. proprietary/all rights reserved, if this is a closed-source commercial product).
-
----
-
-## Contact
-
-- **Website:** [emate.live](https://emate.live)
-- **Email:** [support@emate.live](mailto:support@emate.live)
-- **X (Twitter):** [@Try_Emate](https://x.com/Try_Emate)
-
-<div align="center">
-
-Built with ❤️ for students and lifelong learners.
-
-</div>
+For security reports, contact [support@emate.live](mailto:support@emate.live) privately.

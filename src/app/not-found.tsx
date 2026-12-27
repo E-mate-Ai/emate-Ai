@@ -1,9 +1,8 @@
 'use client';
 
-import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Home, MessageSquare, Sparkles, Zap, ArrowLeft, HelpCircle } from 'lucide-react';
+import { Home, MessageSquare, Sparkles, Zap, HelpCircle } from 'lucide-react';
 
 export default function NotFound() {
   return (
@@ -33,7 +32,8 @@ export default function NotFound() {
             Lost in the study matrix?
           </h2>
           <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-md">
-            The page you are looking for does not exist or may have been reorganized. Let&apos;s get you back on track to ace your exams.
+            The page you are looking for does not exist or may have been reorganized. Let&apos;s get
+            you back on track to ace your exams.
           </p>
         </div>
 
@@ -58,7 +58,10 @@ export default function NotFound() {
 
         {/* Helpful quick links */}
         <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800/80 w-full flex flex-wrap items-center justify-center gap-4 text-xs text-zinc-500 dark:text-zinc-400">
-          <Link href="/" className="hover:text-blue-600 dark:hover:text-blue-400 transition flex items-center gap-1">
+          <Link
+            href="/"
+            className="hover:text-blue-600 dark:hover:text-blue-400 transition flex items-center gap-1"
+          >
             <Home size={13} /> Home
           </Link>
           <span>•</span>
@@ -70,7 +73,10 @@ export default function NotFound() {
             Terms of Service
           </Link>
           <span>•</span>
-          <a href="mailto:support@emate.live" className="hover:text-blue-600 dark:hover:text-blue-400 transition flex items-center gap-1">
+          <a
+            href="mailto:support@emate.live"
+            className="hover:text-blue-600 dark:hover:text-blue-400 transition flex items-center gap-1"
+          >
             <HelpCircle size={13} /> Support
           </a>
         </div>

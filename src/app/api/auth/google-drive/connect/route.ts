@@ -24,7 +24,8 @@ export async function GET(request: NextRequest) {
   if (!clientId || !clientSecret) {
     return NextResponse.json(
       {
-        error: 'Google Drive OAuth is not configured on the server. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.',
+        error:
+          'Google Drive OAuth is not configured on the server. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.',
         code: 'google_drive_not_configured',
       },
       { status: 503 }

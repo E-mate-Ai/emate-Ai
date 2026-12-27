@@ -3,7 +3,7 @@ import Link from 'next/link';
 import AppLayout from '@/components/AppLayout';
 import PublicFooter from '@/components/PublicFooter';
 import Breadcrumbs from '@/components/Breadcrumbs';
-import { Sparkles, Brain, BookOpen, Layers, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Sparkles, Brain, BookOpen, CheckCircle2 } from 'lucide-react';
 
 export const metadata: Metadata = {
   title: 'About Us — Purpose-Driven AI Study Assistant',
@@ -82,7 +82,10 @@ export default function AboutPage() {
           </h1>
 
           <p className="mt-5 max-w-3xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-300">
-            e-Mate is an AI-powered study assistant designed for learners who want a more organized way to prepare for exams. It brings together syllabus context, revision planning, practice questions, visual flashcards, and continuous feedback so students can study with less stress and greater confidence.
+            e-Mate is an AI-powered study assistant designed for learners who want a more organized
+            way to prepare for exams. It brings together syllabus context, revision planning,
+            practice questions, visual flashcards, and continuous feedback so students can study
+            with less stress and greater confidence.
           </p>
 
           <div className="mt-8 grid gap-4 md:grid-cols-2">

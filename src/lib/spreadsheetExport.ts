@@ -19,7 +19,7 @@ function escapeXml(val: string | number): string {
     .replace(/"/g, '&quot;');
 }
 
-function isNumeric(val: any): boolean {
+function isNumeric(val: unknown): boolean {
   if (val === '' || val === null || val === undefined) return false;
   const num = Number(val);
   return !isNaN(num) && isFinite(num);
@@ -30,12 +30,10 @@ function isNumeric(val: any): boolean {
  */
 export function generateXlsXml(data: SpreadsheetData): string {
   const sheetTitle = data.title || data.sheetName || 'Sheet1';
-  const cleanSheetName = (data.sheetName || 'Sheet1').slice(0, 31).replace(/[:\\\/\?\*\[\]]/g, '_');
+  const cleanSheetName = (data.sheetName || 'Sheet1').slice(0, 31).replace(/[:\\/?*[\]]/g, '_');
 
   const headerCells = data.headers
-    .map(
-      (h) => `<Cell ss:StyleID="Header"><Data ss:Type="String">${escapeXml(h)}</Data></Cell>`
-    )
+    .map((h) => `<Cell ss:StyleID="Header"><Data ss:Type="String">${escapeXml(h)}</Data></Cell>`)
     .join('');
 
   const rowsXml = data.rows
@@ -122,7 +120,10 @@ export function exportToXlsBlob(data: SpreadsheetData): Blob {
  * Parses text (Markdown tables, CSV, TSV, or structured rows) into a clean SpreadsheetData model.
  */
 export function parseTextToSpreadsheet(text: string, title?: string): SpreadsheetData {
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
 
   // 1. Try Markdown table parser (| header 1 | header 2 |)
   const markdownTableLines = lines.filter((l) => l.startsWith('|') && l.endsWith('|'));
@@ -227,4 +228,3 @@ export function spreadsheetToCsv(data: SpreadsheetData): string {
   const rowLines = data.rows.map((r) => r.map(escapeCsv).join(','));
   return [headerLine, ...rowLines].join('\n');
 }
-

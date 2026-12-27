@@ -1,8 +1,7 @@
 'use client';
 
-import React from 'react';
 import type { FlashcardDeck } from '@/lib/flashcards/types';
-import { BookOpen, Sparkles, Play, ArrowRight, Layers } from 'lucide-react';
+import { BookOpen, Play, ArrowRight, Layers } from 'lucide-react';
 
 interface DeckFanPreviewProps {
   deck: FlashcardDeck;
@@ -58,7 +57,8 @@ export default function DeckFanPreview({
           </h3>
 
           <p className="text-sm leading-relaxed text-zinc-500 dark:text-zinc-400 max-w-lg">
-            Master {deck.topic} through active recall, verified educational diagrams, and spaced repetition review.
+            Master {deck.topic} through active recall, verified educational diagrams, and spaced
+            repetition review.
           </p>
 
           <div className="pt-2 flex flex-wrap items-center gap-3">
@@ -94,9 +94,7 @@ export default function DeckFanPreview({
             {/* Title Card (Left Tilted Card) */}
             <div
               className={`absolute left-0 top-5 z-10 w-[165px] sm:w-[190px] h-[250px] sm:h-[280px] rounded-2xl p-2.5 shadow-xl transition-all duration-300 hover:rotate-0 hover:scale-105 hover:!z-50 hover:shadow-2xl hover:ring-2 hover:ring-blue-500 border-2 cursor-pointer ${
-                isDark
-                  ? 'bg-zinc-900 border-blue-500/40'
-                  : 'bg-blue-50/60 border-blue-200'
+                isDark ? 'bg-zinc-900 border-blue-500/40' : 'bg-blue-50/60 border-blue-200'
               }`}
               style={{ transform: 'rotate(-10deg) translate(-10px, 15px)' }}
               onClick={onStartLearning}
@@ -115,9 +113,7 @@ export default function DeckFanPreview({
                   <p className="text-sm sm:text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                     {deck.subject}
                   </p>
-                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                    Visual Flashcards
-                  </p>
+                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Visual Flashcards</p>
                 </div>
                 <div className="text-[10px] font-semibold text-blue-600 dark:text-blue-400">
                   {deck.cardCount} Cards
@@ -137,9 +133,7 @@ export default function DeckFanPreview({
                 <div
                   key={card.id}
                   className={`group absolute top-0 h-[265px] sm:h-[300px] w-[180px] sm:w-[210px] rounded-2xl p-2.5 shadow-xl transition-all duration-300 hover:-translate-y-6 hover:scale-110 hover:!z-50 hover:shadow-2xl hover:ring-2 hover:ring-blue-500 border cursor-pointer ${
-                    isDark
-                      ? 'bg-zinc-900 border-zinc-700/80'
-                      : 'bg-white border-zinc-200'
+                    isDark ? 'bg-zinc-900 border-zinc-700/80' : 'bg-white border-zinc-200'
                   }`}
                   style={{
                     left: 0,

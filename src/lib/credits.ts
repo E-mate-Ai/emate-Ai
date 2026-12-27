@@ -1,7 +1,7 @@
 /**
  * Credit limits for the dual-tier access system.
  *
- * - Guests get a fixed, non-refillable trial allowance of 20 queries (`GUEST_LIMIT`).
+ * - Guests get a fixed, non-refillable trial allowance of 50 queries (`GUEST_LIMIT`).
  * - Connected (authenticated) users get a daily refillable allowance
  *   (`DAILY_LIMIT`) tracked client-side by calendar date.
  *
@@ -27,11 +27,6 @@ export function getGuestCredits(): number {
   }
   const saved = parseInt(raw, 10);
   if (Number.isNaN(saved)) {
-    localStorage.setItem(GUEST_KEY, String(GUEST_LIMIT));
-    return GUEST_LIMIT;
-  }
-  // Upgrade users who had the old 20 limit to the 50 free credits limit
-  if (saved === 20) {
     localStorage.setItem(GUEST_KEY, String(GUEST_LIMIT));
     return GUEST_LIMIT;
   }

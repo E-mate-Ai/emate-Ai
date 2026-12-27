@@ -1,5 +1,3 @@
-import zlib from 'zlib';
-
 /**
  * e-Mate AI — Document Ingestion & Parsing Engine
  * Supports PDF, DOCX, TXT, MD, JSON, CSV files with page/section structure preservation.
@@ -39,7 +37,10 @@ export class DocumentParsingError extends Error {
   public readonly fileType: SupportedFileType;
   public readonly statusCode: number;
 
-  constructor(message: string, options: { code: string; fileName: string; fileType: SupportedFileType; statusCode?: number }) {
+  constructor(
+    message: string,
+    options: { code: string; fileName: string; fileType: SupportedFileType; statusCode?: number }
+  ) {
     super(message);
     this.name = 'DocumentParsingError';
     this.code = options.code;
@@ -56,7 +57,11 @@ export function detectFileType(fileName: string, mimeType?: string): SupportedFi
   const ext = fileName.toLowerCase().split('.').pop() || '';
 
   if (ext === 'pdf' || mimeType === 'application/pdf') return 'pdf';
-  if (ext === 'docx' || mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
+  if (
+    ext === 'docx' ||
+    mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  )
+    return 'docx';
   if (ext === 'txt' || mimeType === 'text/plain') return 'txt';
   if (ext === 'md' || ext === 'markdown' || mimeType === 'text/markdown') return 'md';
   if (ext === 'json' || mimeType === 'application/json') return 'json';
@@ -147,7 +152,11 @@ export function parsePlainText(
 /**
  * Extracts raw text and heading structure from DOCX files using mammoth.
  */
-export async function parseDocx(buffer: Buffer, fileName: string, mimeType: string): Promise<ParsedDocument> {
+export async function parseDocx(
+  buffer: Buffer,
+  fileName: string,
+  mimeType: string
+): Promise<ParsedDocument> {
   try {
     const mammoth = await import('mammoth');
     const result = await mammoth.extractRawText({ buffer });
@@ -160,7 +169,7 @@ export async function parseDocx(buffer: Buffer, fileName: string, mimeType: stri
     // Extract headings/sections via markdown conversion where possible
     let sectionMap: SectionMapEntry[] | undefined;
     try {
-      const mdResult = await (mammoth as any).convertToMarkdown({ buffer });
+      const mdResult = await mammoth.convertToMarkdown({ buffer });
       if (mdResult.value) {
         const lines = mdResult.value.split('\n');
         const sections: SectionMapEntry[] = [];
@@ -213,7 +222,7 @@ export async function parseDocx(buffer: Buffer, fileName: string, mimeType: stri
       totalEstimatedWords: words,
       uploadedAt: new Date().toISOString(),
     };
-  } catch (err: any) {
+  } catch (err) {
     if (err instanceof DocumentParsingError) throw err;
     throw new DocumentParsingError(
       `Failed to parse DOCX file "${fileName}": ${err?.message || 'Corrupt or unsupported format'}`,
@@ -232,24 +241,53 @@ export async function parseDocx(buffer: Buffer, fileName: string, mimeType: stri
 // Polyfill browser canvas globals required by pdfjs-dist / pdf-parse in serverless environments
 function ensureCanvasGlobals() {
   if (typeof globalThis.DOMMatrix === 'undefined') {
-    (globalThis as any).DOMMatrix = class DOMMatrix {
-      a = 1; b = 0; c = 0; d = 1; e = 0; f = 0;
-      m11 = 1; m12 = 0; m13 = 0; m14 = 0;
-      m21 = 0; m22 = 1; m23 = 0; m24 = 0;
-      m31 = 0; m32 = 0; m33 = 1; m34 = 0;
-      m41 = 0; m42 = 0; m43 = 0; m44 = 1;
+    (globalThis as Record<string, unknown>).DOMMatrix = class DOMMatrix {
+      a = 1;
+      b = 0;
+      c = 0;
+      d = 1;
+      e = 0;
+      f = 0;
+      m11 = 1;
+      m12 = 0;
+      m13 = 0;
+      m14 = 0;
+      m21 = 0;
+      m22 = 1;
+      m23 = 0;
+      m24 = 0;
+      m31 = 0;
+      m32 = 0;
+      m33 = 1;
+      m34 = 0;
+      m41 = 0;
+      m42 = 0;
+      m43 = 0;
+      m44 = 1;
       is2D = true;
       isIdentity = true;
-      multiply() { return this; }
-      translate() { return this; }
-      scale() { return this; }
-      rotate() { return this; }
-      inverse() { return this; }
-      transformPoint(p: any) { return p; }
+      multiply() {
+        return this;
+      }
+      translate() {
+        return this;
+      }
+      scale() {
+        return this;
+      }
+      rotate() {
+        return this;
+      }
+      inverse() {
+        return this;
+      }
+      transformPoint(p: DOMPointInit) {
+        return p;
+      }
     };
   }
   if (typeof globalThis.Path2D === 'undefined') {
-    (globalThis as any).Path2D = class Path2D {
+    (globalThis as Record<string, unknown>).Path2D = class Path2D {
       addPath() {}
       closePath() {}
       moveTo() {}
@@ -263,11 +301,11 @@ function ensureCanvasGlobals() {
     };
   }
   if (typeof globalThis.ImageData === 'undefined') {
-    (globalThis as any).ImageData = class ImageData {
+    (globalThis as Record<string, unknown>).ImageData = class ImageData {
       data: Uint8ClampedArray;
       width: number;
       height: number;
-      constructor(widthOrData: any, height?: number) {
+      constructor(widthOrData: number | Uint8ClampedArray, height?: number) {
         if (typeof widthOrData === 'number') {
           this.width = widthOrData;
           this.height = height || 0;
@@ -285,7 +323,11 @@ function ensureCanvasGlobals() {
 /**
  * Extracts text and per-page boundaries from PDF files using pdf-parse.
  */
-export async function parsePdf(buffer: Buffer, fileName: string, mimeType: string): Promise<ParsedDocument> {
+export async function parsePdf(
+  buffer: Buffer,
+  fileName: string,
+  mimeType: string
+): Promise<ParsedDocument> {
   try {
     ensureCanvasGlobals();
     const { PDFParse } = await import('pdf-parse');
@@ -309,7 +351,7 @@ export async function parsePdf(buffer: Buffer, fileName: string, mimeType: strin
     const result = await parser.getText();
 
     const pages: PageMapEntry[] = (result.pages || [])
-      .map((page: any) => ({
+      .map((page) => ({
         pageNumber: page.num,
         text: (page.text || '').trim(),
         characterCount: (page.text || '').trim().length,
@@ -345,7 +387,7 @@ export async function parsePdf(buffer: Buffer, fileName: string, mimeType: strin
       totalEstimatedWords: words,
       uploadedAt: new Date().toISOString(),
     };
-  } catch (err: any) {
+  } catch (err) {
     console.error('PDF parsing error detail:', err);
     if (err instanceof DocumentParsingError) throw err;
     throw new DocumentParsingError(

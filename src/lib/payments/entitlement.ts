@@ -88,17 +88,22 @@ export async function grantEntitlement(
   // 1. Check idempotency against profiles.last_payment_id
   const { data: profile, error: fetchError } = await supabase
     .from('profiles')
-    .select('id, email, plan_tier, paid_credits, subscription_status, subscription_expiry, last_payment_id')
+    .select(
+      'id, email, plan_tier, paid_credits, subscription_status, subscription_expiry, last_payment_id'
+    )
     .eq('id', targetUserId)
     .maybeSingle();
 
   if (fetchError) {
-    console.error(`[grantEntitlement] Error fetching profile for ${targetUserId}:`, fetchError.message);
+    console.error(
+      `[grantEntitlement] Error fetching profile for ${targetUserId}:`,
+      fetchError.message
+    );
   }
 
   // If already credited with this exact payment ID, exit cleanly without double-counting
   if (profile?.last_payment_id === paymentId) {
-    console.log(`[grantEntitlement] Payment ${paymentId} was already processed for user ${targetUserId} (${source}).`);
+    console.info(`[grantEntitlement] Payment already processed (${source}).`);
     return {
       success: true,
       alreadyProcessed: true,
@@ -116,7 +121,7 @@ export async function grantEntitlement(
   const expiryDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
   // 3. Upsert / Update user profile
-  const updatePayload: Record<string, any> = {
+  const updatePayload: Record<string, unknown> = {
     id: targetUserId,
     plan_tier: planTier,
     subscription_status: 'active',
@@ -144,15 +149,7 @@ export async function grantEntitlement(
   }
 
   // 4. Log successful entitlement grant
-  console.log('[grantEntitlement] Entitlement granted successfully:', {
-    userId: targetUserId,
-    orderId,
-    paymentId,
-    planTier,
-    creditsAdded: creditsToAdd,
-    totalCredits: newCredits,
-    source,
-  });
+  console.info('[grantEntitlement] Entitlement granted', { planTier, source });
 
   return {
     success: true,

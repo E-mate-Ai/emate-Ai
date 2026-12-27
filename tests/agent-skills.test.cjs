@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
+delete process.env.BRAVE_SEARCH_API_KEY;
 const compiled = process.env.AGENT_SKILLS_TEST_MODULES;
 if (!compiled) throw new Error('AGENT_SKILLS_TEST_MODULES must point at the compiled server modules.');
 const core = require(path.join(compiled, 'core.js'));
@@ -74,4 +75,16 @@ test('OpenRouter BYOK key precedence and server-key fallback are preserved', () 
   assert.equal(keyResolver.resolveOpenRouterKey({ authorizationHeader: 'Bearer header-key', xOpenRouterKey: 'x-key' }), 'header-key');
   assert.equal(keyResolver.resolveOpenRouterKey({ xOpenRouterKey: 'x-key' }), 'x-key');
   assert.equal(keyResolver.resolveOpenRouterKey({ serverKey: ' server-key ' }), 'server-key');
+});
+
+test('web search requires a configured provider and respects opt-out', () => {
+  process.env.BRAVE_SEARCH_API_KEY = 'fixture';
+  try {
+    const skill = registry.resolveSkillForRequest('/web latest news');
+    assert.equal(skill.id, 'web-research');
+    assert.equal(core.isSkillPermitted(skill), true);
+    assert.equal(core.isSkillPermitted(skill, { 'web-research': false }), false);
+  } finally {
+    delete process.env.BRAVE_SEARCH_API_KEY;
+  }
 });

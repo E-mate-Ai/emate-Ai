@@ -26,7 +26,8 @@ function validateDocumentOutlineInput(input: unknown): { text: string; fileName:
   const record = input as Record<string, unknown>;
   if (typeof record.text !== 'string' || !record.text.trim()) throw new Error('invalid_input');
   if (record.text.length > MAX_DOCUMENT_CHARACTERS) throw new Error('input_too_large');
-  const fileName = typeof record.fileName === 'string' ? record.fileName.slice(0, 160) : 'Attached document';
+  const fileName =
+    typeof record.fileName === 'string' ? record.fileName.slice(0, 160) : 'Attached document';
   return { text: record.text, fileName };
 }
 
@@ -34,10 +35,17 @@ function createOutline(text: string, fileName: string): Record<string, unknown> 
   const lines = text.split(/\r?\n/);
   const headings = lines
     .map((line) => line.trim())
-    .filter((line) => /^#{1,6}\s+\S/.test(line) || (/^.{2,100}$/.test(line) && line === line.toUpperCase() && /[A-Z]/.test(line)))
+    .filter(
+      (line) =>
+        /^#{1,6}\s+\S/.test(line) ||
+        (/^.{2,100}$/.test(line) && line === line.toUpperCase() && /[A-Z]/.test(line))
+    )
     .slice(0, 40)
     .map((heading) => heading.replace(/^#{1,6}\s+/, ''));
-  const paragraphs = text.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
+  const paragraphs = text
+    .split(/\n\s*\n/)
+    .map((part) => part.trim())
+    .filter(Boolean);
   const words = text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || [];
   const excerpts = paragraphs
     .filter((paragraph) => paragraph.length >= 80)
@@ -86,8 +94,17 @@ export async function executeSkillTool(
   input: unknown,
   context: SkillToolContext
 ): Promise<SkillToolResult> {
-  if (!context.identity || !context.chatId || !context.permissionGranted || context.skillId !== 'document-analysis') {
-    return { toolName, success: false, error: 'This capability is not permitted for the current request.' };
+  if (
+    !context.identity ||
+    !context.chatId ||
+    !context.permissionGranted ||
+    context.skillId !== 'document-analysis'
+  ) {
+    return {
+      toolName,
+      success: false,
+      error: 'This capability is not permitted for the current request.',
+    };
   }
   if (toolName !== 'document_outline') {
     return { toolName, success: false, error: 'Requested capability is unavailable.' };
@@ -102,13 +119,14 @@ export async function executeSkillTool(
     return { toolName, success: true, data: result };
   } catch (error) {
     const code = error instanceof Error ? error.message : '';
-    const safeMessage = code === 'input_too_large'
-      ? 'The attached text is too large for this analysis pass.'
-      : code === 'usage_limit'
-        ? 'This chat has reached its short-term tool-use limit. Please wait a moment and retry.'
-        : code === 'timeout'
-          ? 'Document analysis timed out. Please retry with a shorter document.'
-          : 'The document could not be analyzed. Check the attachment and try again.';
+    const safeMessage =
+      code === 'input_too_large'
+        ? 'The attached text is too large for this analysis pass.'
+        : code === 'usage_limit'
+          ? 'This chat has reached its short-term tool-use limit. Please wait a moment and retry.'
+          : code === 'timeout'
+            ? 'Document analysis timed out. Please retry with a shorter document.'
+            : 'The document could not be analyzed. Check the attachment and try again.';
     return { toolName, success: false, error: safeMessage };
   }
 }

@@ -4,10 +4,14 @@
 // nodejs + edge runtimes) and from client components (tree-shaken per use).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { ALL_FREE_MODELS, FREE_CASCADE_SLUGS, getFreeModelCascade, resolveModelId } from '@/lib/modelConfig';
+import {
+  ALL_FREE_MODELS,
+  FREE_CASCADE_SLUGS,
+  getFreeModelCascade,
+  resolveModelId,
+} from '@/lib/modelConfig';
 
-export const OPENROUTER_ENDPOINT =
-  'https://openrouter.ai/api/v1/chat/completions';
+export const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 
 export interface ModelOption {
   label: string;
@@ -60,10 +64,20 @@ export const FALLBACK_MODELS = FREE_CASCADE_SLUGS;
 
 export type OpenRouterRole = 'system' | 'user' | 'assistant';
 
-export type OpenRouterMessage =
-  | { role: OpenRouterRole; content: string }
-  | { role: OpenRouterRole; content: Array<Record<string, unknown>> };
-
+export type OpenRouterMessage = {
+  role: OpenRouterRole;
+  content: string | Record<string, unknown>[];
+};
+export interface OpenRouterResponse extends Record<string, unknown> {
+  choices?: {
+    message?: {
+      reasoning?: unknown;
+      content?: string | { text?: string } | { type?: string; text?: string }[];
+    };
+  }[];
+  model?: string;
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+}
 export interface OpenRouterCompletionOptions {
   /** Exact model id (see OPENROUTER_MODELS). */
   model: string;
@@ -85,6 +99,7 @@ export interface OpenRouterCompletionOptions {
 }
 
 export interface OpenRouterError extends Error {
+  raw?: unknown;
   status?: number;
   /** True when the failure is a transient provider/quota fault (429/5xx). */
   retryable?: boolean;
@@ -125,9 +140,7 @@ export function shouldFallback(status: number): boolean {
  *
  * Multimodal content arrays (image/text) are kept as-is — they are never blank.
  */
-export function sanitizeMessages(
-  messages: OpenRouterMessage[]
-): OpenRouterMessage[] {
+export function sanitizeMessages(messages: OpenRouterMessage[]): OpenRouterMessage[] {
   return messages.filter((msg) => {
     if (typeof msg.content === 'string') {
       return msg.content.trim().length > 0;
@@ -140,7 +153,9 @@ export function sanitizeMessages(
 /** Build the standard OpenRouter request headers. */
 export function buildOpenRouterHeaders(
   apiKey: string,
-  referer = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://emate.live',
+  referer = process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    'https://emate.live',
   title = 'e-Mate AI'
 ): Record<string, string> {
   return {
@@ -207,9 +222,7 @@ async function executeSingleOpenRouterCompletion(
       rawMessage = response.statusText || '';
     }
 
-    const err: OpenRouterError = new Error(
-      getOpenRouterErrorMessage(response.status, model)
-    );
+    const err: OpenRouterError = new Error(getOpenRouterErrorMessage(response.status, model));
     err.status = response.status;
     err.retryable = shouldFallback(response.status);
     if (rawMessage) (err as OpenRouterError & { raw?: string }).raw = rawMessage;
@@ -227,10 +240,13 @@ async function executeSingleOpenRouterCompletion(
 export async function openRouterCompletion(
   apiKey: string,
   options: OpenRouterCompletionOptions
-): Promise<Record<string, unknown>> {
-  const attemptOrder = options.fallbackModels !== undefined
-    ? [options.model, ...options.fallbackModels].filter((model, index, models) => models.indexOf(model) === index)
-    : getFreeModelCascade(options.model);
+): Promise<OpenRouterResponse> {
+  const attemptOrder =
+    options.fallbackModels !== undefined
+      ? [options.model, ...options.fallbackModels].filter(
+          (model, index, models) => models.indexOf(model) === index
+        )
+      : getFreeModelCascade(options.model);
 
   let lastError: OpenRouterError | null = null;
   for (let i = 0; i < attemptOrder.length; i++) {
@@ -243,7 +259,9 @@ export async function openRouterCompletion(
     } catch (err) {
       const oe = err as OpenRouterError;
       lastError = oe;
-      console.warn(`[e-Mate Mesh] Model ${candidate} (${i + 1}/${attemptOrder.length}) failed (${oe.status}): ${oe.message}. Silently cascading to next free model...`);
+      console.warn(
+        `[e-Mate Mesh] Model ${candidate} (${i + 1}/${attemptOrder.length}) failed (${oe.status}): ${oe.message}. Silently cascading to next free model...`
+      );
       // If error is 401 (invalid key entirely), abort immediately
       if (oe.status === 401) {
         throw oe;
@@ -323,13 +341,18 @@ export async function openRouterImageCompletion(
   if (!response.ok) {
     let rawMessage = '';
     try {
-      const errJson = (await response.json()) as { error?: { message?: string }; message?: string } | null;
+      const errJson = (await response.json()) as {
+        error?: { message?: string };
+        message?: string;
+      } | null;
       rawMessage = errJson?.error?.message || errJson?.message || response.statusText || '';
     } catch {
       rawMessage = response.statusText || '';
     }
 
-    const err: OpenRouterError = new Error(rawMessage || getOpenRouterErrorMessage(response.status, model));
+    const err: OpenRouterError = new Error(
+      rawMessage || getOpenRouterErrorMessage(response.status, model)
+    );
     err.status = response.status;
     err.retryable = shouldFallback(response.status);
     if (rawMessage) (err as OpenRouterError & { raw?: string }).raw = rawMessage;
@@ -416,7 +439,7 @@ export async function openRouterCompletionStream(
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
-  } catch (err) {
+  } catch {
     const isCancelled = Boolean(externalSignal?.aborted);
     const e: OpenRouterError = new Error(
       isCancelled
@@ -441,9 +464,7 @@ export async function openRouterCompletionStream(
       rawMessage = response.statusText || '';
     }
 
-    const err: OpenRouterError = new Error(
-      getOpenRouterErrorMessage(response.status, model)
-    );
+    const err: OpenRouterError = new Error(getOpenRouterErrorMessage(response.status, model));
     err.status = response.status;
     err.retryable = shouldFallback(response.status);
     const retryAfter = response.headers.get('retry-after');

@@ -7,7 +7,6 @@ import { orchestrateGeneration, classifyTask } from '@/lib/multimodal/orchestrat
 import { resolveModelForTask } from '@/lib/multimodal/registry';
 import { getProviderAdapter } from '@/lib/multimodal/adapters';
 import { createClient as createSupabaseServer } from '@/lib/supabase/server';
-import { getGuestCredits } from '@/lib/credits';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,12 +40,19 @@ export async function POST(req: Request) {
     let authenticatedUserId: string | null = null;
     try {
       const supabase = await createSupabaseServer();
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       authenticatedUserId = user?.id ?? null;
-    } catch {}
+    } catch {
+      /* Optional operation, continue on failure. */
+    }
 
     const cookieHeader = req.headers.get('cookie');
-    const authHeader = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
+    const authHeader = req.headers
+      .get('authorization')
+      ?.replace(/^Bearer\s+/i, '')
+      .trim();
     const cookieKey = getCookie(cookieHeader, 'user_openrouter_key');
 
     const apiKey =
@@ -62,7 +68,8 @@ export async function POST(req: Request) {
     if (isGuest && typeof body.credits === 'number' && body.credits <= 0) {
       return NextResponse.json(
         {
-          error: 'No credits left. Please create a free account or connect your API key to continue.',
+          error:
+            'No credits left. Please create a free account or connect your API key to continue.',
           code: 'trial_exhausted',
         },
         { status: 402 }
@@ -82,9 +89,10 @@ export async function POST(req: Request) {
       const resolution = resolveModelForTask(requestedModelId, taskType, hasVisionInput);
       const adapter = getProviderAdapter(resolution.model.provider);
 
-      const streamMessages = messages && messages.length > 0
-        ? messages
-        : [{ role: 'user' as const, content: userPrompt }];
+      const streamMessages =
+        messages && messages.length > 0
+          ? messages
+          : [{ role: 'user' as const, content: userPrompt }];
 
       const streamRes = await adapter.generateStream({
         model: resolution.model,
@@ -116,7 +124,7 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json(result, { status: 200 });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Unified Generation API] Error:', err);
     return NextResponse.json(
       { error: err?.message || 'An error occurred during multimodal generation.' },

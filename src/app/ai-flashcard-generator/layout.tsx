@@ -1,12 +1,9 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import Script from 'next/script';
-import { Analytics } from "@vercel/analytics/next"
 
 const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  process.env.NEXT_PUBLIC_APP_URL ||
-  'https://emate.live';
+  process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://emate.live';
 
 export const metadata: Metadata = {
   title: 'AI Flashcard Generator & Visual Study Decks',
@@ -41,12 +38,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default function FlashcardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-
+export default function FlashcardLayout({ children }: { children: React.ReactNode }) {
   const flashcardSchema = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',

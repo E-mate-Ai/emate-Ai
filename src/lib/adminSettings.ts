@@ -91,7 +91,9 @@ function normalizeModelConfig(value: unknown): RuntimeModelConfig {
   const modelIds = new Set(ALL_FREE_MODELS.map((model) => model.id));
   const activeEngine = candidate.activeEngineForEmate;
   const enabledModelIds = Array.isArray(candidate.enabledModelIds)
-    ? candidate.enabledModelIds.filter((id): id is string => typeof id === 'string' && modelIds.has(id))
+    ? candidate.enabledModelIds.filter(
+        (id): id is string => typeof id === 'string' && modelIds.has(id)
+      )
     : DEFAULT_MODEL_CONFIG.enabledModelIds;
 
   return {
@@ -100,9 +102,10 @@ function normalizeModelConfig(value: unknown): RuntimeModelConfig {
         ? activeEngine
         : DEFAULT_MODEL_CONFIG.activeEngineForEmate,
     enabledModelIds,
-    modelSelectorEnabled: typeof candidate.modelSelectorEnabled === 'boolean'
-      ? candidate.modelSelectorEnabled
-      : DEFAULT_MODEL_CONFIG.modelSelectorEnabled,
+    modelSelectorEnabled:
+      typeof candidate.modelSelectorEnabled === 'boolean'
+        ? candidate.modelSelectorEnabled
+        : DEFAULT_MODEL_CONFIG.modelSelectorEnabled,
     updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : '',
   };
 }
@@ -114,7 +117,8 @@ export async function getAdminSettings(): Promise<AdminSettingsResult> {
       flags: DEFAULT_FEATURE_FLAGS,
       modelConfig: DEFAULT_MODEL_CONFIG,
       storageAvailable: false,
-      storageError: 'Admin settings require NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.',
+      storageError:
+        'Admin settings require NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.',
     };
   }
 
@@ -139,9 +143,10 @@ export async function getAdminSettings(): Promise<AdminSettingsResult> {
   const rows = new Map((data ?? []).map((row) => [row.setting_key as string, row]));
   const flags = DEFAULT_FEATURE_FLAGS.map((flag) => {
     const row = rows.get(`feature_flag:${flag.id}`);
-    const storedEnabled = row?.value && typeof row.value === 'object'
-      ? (row.value as { enabled?: unknown }).enabled
-      : undefined;
+    const storedEnabled =
+      row?.value && typeof row.value === 'object'
+        ? (row.value as { enabled?: unknown }).enabled
+        : undefined;
     return {
       ...flag,
       enabled: typeof storedEnabled === 'boolean' ? storedEnabled : flag.enabled,
@@ -158,27 +163,41 @@ export async function getAdminSettings(): Promise<AdminSettingsResult> {
   return { flags, modelConfig, storageAvailable: true, storageError: null };
 }
 
-export async function saveFeatureFlag(flagId: FeatureFlagId, enabled: boolean): Promise<AdminFeatureFlag> {
+export async function saveFeatureFlag(
+  flagId: FeatureFlagId,
+  enabled: boolean
+): Promise<AdminFeatureFlag> {
   const db = getAdminSettingsClient();
-  if (!db) throw new Error('Admin settings are read-only until Supabase service role storage is configured.');
+  if (!db)
+    throw new Error(
+      'Admin settings are read-only until Supabase service role storage is configured.'
+    );
 
   const flag = DEFAULT_FEATURE_FLAGS.find((item) => item.id === flagId);
   if (!flag) throw new Error('Unknown feature flag.');
   const updatedAt = new Date().toISOString();
-  const { error } = await db.from('admin_settings').upsert(
-    { setting_key: `feature_flag:${flagId}`, value: { enabled }, updated_at: updatedAt },
-    { onConflict: 'setting_key' }
-  );
+  const { error } = await db
+    .from('admin_settings')
+    .upsert(
+      { setting_key: `feature_flag:${flagId}`, value: { enabled }, updated_at: updatedAt },
+      { onConflict: 'setting_key' }
+    );
   if (error) throw new Error(`Unable to save setting: ${error.message}`);
   return { ...flag, enabled, updatedAt };
 }
 
-export async function saveModelConfig(patch: Partial<RuntimeModelConfig>): Promise<RuntimeModelConfig> {
+export async function saveModelConfig(
+  patch: Partial<RuntimeModelConfig>
+): Promise<RuntimeModelConfig> {
   const db = getAdminSettingsClient();
-  if (!db) throw new Error('Admin settings are read-only until Supabase service role storage is configured.');
+  if (!db)
+    throw new Error(
+      'Admin settings are read-only until Supabase service role storage is configured.'
+    );
 
   const current = await getAdminSettings();
-  if (!current.storageAvailable) throw new Error(current.storageError || 'Admin settings storage is unavailable.');
+  if (!current.storageAvailable)
+    throw new Error(current.storageError || 'Admin settings storage is unavailable.');
   const updatedAt = new Date().toISOString();
   const next = normalizeModelConfig({ ...current.modelConfig, ...patch, updatedAt });
   const { error } = await db.from('admin_settings').upsert(

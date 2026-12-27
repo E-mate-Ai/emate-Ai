@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import type { Flashcard, RecallRating, EducationalImage } from '@/lib/flashcards/types';
-import ImageBrowserModal from './ImageBrowserModal';
 
 // Premium Heroicons
 import {
@@ -12,14 +11,9 @@ import {
   InformationCircleIcon,
   LightBulbIcon,
   CheckBadgeIcon,
-  EyeIcon,
-  SparklesIcon,
   ArrowTopRightOnSquareIcon,
 } from '@heroicons/react/24/outline';
-import {
-  BookmarkIcon as BookmarkIconSolid,
-  CheckCircleIcon as CheckCircleIconSolid,
-} from '@heroicons/react/24/solid';
+import { BookmarkIcon as BookmarkIconSolid } from '@heroicons/react/24/solid';
 
 export interface EditorialCardProps {
   card: Flashcard;
@@ -40,28 +34,34 @@ export interface EditorialCardProps {
 function getConceptEmoji(name: string, subject?: string): string {
   const s = `${name} ${subject || ''}`.toLowerCase();
   if (s.includes('brain') || s.includes('neuro') || s.includes('cerebr')) return '🧠';
-  if (s.includes('eye') || s.includes('vision') || s.includes('retina') || s.includes('cornea')) return '👁️';
+  if (s.includes('eye') || s.includes('vision') || s.includes('retina') || s.includes('cornea'))
+    return '👁️';
   if (s.includes('heart') || s.includes('cardio') || s.includes('vascular')) return '❤️';
-  if (s.includes('mito') || s.includes('cell') || s.includes('dna') || s.includes('gene')) return '🔬';
-  if (s.includes('plant') || s.includes('botan') || s.includes('leaf') || s.includes('flora')) return '🌿';
-  if (s.includes('code') || s.includes('comput') || s.includes('tree') || s.includes('graph') || s.includes('algorithm')) return '💻';
-  if (s.includes('atom') || s.includes('chem') || s.includes('reaction') || s.includes('acid')) return '🧪';
+  if (s.includes('mito') || s.includes('cell') || s.includes('dna') || s.includes('gene'))
+    return '🔬';
+  if (s.includes('plant') || s.includes('botan') || s.includes('leaf') || s.includes('flora'))
+    return '🌿';
+  if (
+    s.includes('code') ||
+    s.includes('comput') ||
+    s.includes('tree') ||
+    s.includes('graph') ||
+    s.includes('algorithm')
+  )
+    return '💻';
+  if (s.includes('atom') || s.includes('chem') || s.includes('reaction') || s.includes('acid'))
+    return '🧪';
   if (s.includes('math') || s.includes('physic') || s.includes('calculus')) return '📐';
   return '💡';
 }
 
 export default function EditorialCard({
   card,
-  cardNumber,
-  totalCards,
   isFlipped,
   onFlip,
   onRateRecall,
-  currentRating,
   isBookmarked = false,
   onToggleBookmark,
-  onUpdateCardImage,
-  isDark = false,
   deckSubject,
 }: EditorialCardProps) {
   const [showAttribution, setShowAttribution] = useState(false);
@@ -70,14 +70,11 @@ export default function EditorialCard({
 
   // Concept name for the top center title
   const conceptTitle =
-    card.scientificName ||
-    card.categoryPill ||
-    card.front.split('?')[0].split('.')[0].trim();
+    card.scientificName || card.categoryPill || card.front.split('?')[0].split('.')[0].trim();
 
   const emoji = getConceptEmoji(conceptTitle, deckSubject);
   const isBrain = /brain|cerebr|lobe|neuro/i.test(`${conceptTitle} ${card.front}`);
   const isEye = /eye|cornea|retina|optic/i.test(`${conceptTitle} ${card.front}`);
-  const isMito = /mitochond|cell|organelle|atp/i.test(`${conceptTitle} ${card.front}`);
 
   // Highlighted answer capsule text
   const targetLabel = card.back.split(/[,(.:]/)[0].trim() || 'Key Concept';
@@ -94,7 +91,7 @@ export default function EditorialCard({
       >
         {/* 3D Flippable Card Frame */}
         <div
-          className={`relative w-full transition-transform duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)] [transform-style:preserve-3d] ${
+          className={`relative w-full transition-transform duration-500 [transition-timing-function:cubic-bezier(0.2,0.8,0.2,1)] [transform-style:preserve-3d] ${
             isFlipped ? '[transform:rotateY(180deg)]' : ''
           }`}
           style={{
@@ -103,9 +100,7 @@ export default function EditorialCard({
           }}
         >
           {/* ════════════ FRONT — Clean White Aesthetic Card (Matching Reference Screenshot) ════════════ */}
-          <div
-            className="rounded-[32px] sm:rounded-[36px] overflow-hidden border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl shadow-blue-500/5 [backface-visibility:hidden] flex flex-col justify-between w-full h-full p-6 sm:p-7 box-border"
-          >
+          <div className="rounded-[32px] sm:rounded-[36px] overflow-hidden border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl shadow-blue-500/5 [backface-visibility:hidden] flex flex-col justify-between w-full h-full p-6 sm:p-7 box-border">
             {/* 1. TOP HEADER: Round Emoji Avatar, Centered Title, High Yield Pill Badge */}
             <div className="flex items-center justify-between gap-2 shrink-0 pb-2">
               {/* Left: Round Avatar */}
@@ -151,20 +146,69 @@ export default function EditorialCard({
                 <div className="relative h-40 sm:h-44 w-full flex items-center justify-center">
                   <svg viewBox="0 0 170 140" className="w-full h-full max-w-[240px]">
                     {/* Frontal lobe (Orange) */}
-                    <path d="M 68 34 C 42 34 26 52 26 74 C 26 90 40 98 68 98 L 68 34 Z" fill="#f59e0b" stroke="#d97706" strokeWidth="2.5" />
+                    <path
+                      d="M 68 34 C 42 34 26 52 26 74 C 26 90 40 98 68 98 L 68 34 Z"
+                      fill="#f59e0b"
+                      stroke="#d97706"
+                      strokeWidth="2.5"
+                    />
                     {/* Parietal lobe (Cyan) */}
-                    <path d="M 68 34 C 95 34 116 46 116 74 L 68 74 Z" fill="#38bdf8" stroke="#0284c7" strokeWidth="2.5" />
+                    <path
+                      d="M 68 34 C 95 34 116 46 116 74 L 68 74 Z"
+                      fill="#38bdf8"
+                      stroke="#0284c7"
+                      strokeWidth="2.5"
+                    />
                     {/* Occipital lobe (Green) */}
-                    <path d="M 116 74 C 128 86 128 102 116 114 L 98 98 Z" fill="#22c55e" stroke="#16a34a" strokeWidth="2.5" />
+                    <path
+                      d="M 116 74 C 128 86 128 102 116 114 L 98 98 Z"
+                      fill="#22c55e"
+                      stroke="#16a34a"
+                      strokeWidth="2.5"
+                    />
                     {/* Temporal lobe (Pink/Magenta - Target) */}
-                    <path d="M 36 98 C 36 98 32 120 68 120 C 94 120 102 108 102 98 Z" fill="#ec4899" stroke="#be185d" strokeWidth="2.5" />
+                    <path
+                      d="M 36 98 C 36 98 32 120 68 120 C 94 120 102 108 102 98 Z"
+                      fill="#ec4899"
+                      stroke="#be185d"
+                      strokeWidth="2.5"
+                    />
                     {/* Cerebellum (Burgundy) */}
-                    <ellipse cx="94" cy="126" rx="22" ry="14" fill="#881337" stroke="#4c0519" strokeWidth="2.5" />
+                    <ellipse
+                      cx="94"
+                      cy="126"
+                      rx="22"
+                      ry="14"
+                      fill="#881337"
+                      stroke="#4c0519"
+                      strokeWidth="2.5"
+                    />
                     {/* Brainstem (Orange-red) */}
-                    <path d="M 62 120 L 72 120 L 70 134 L 64 134 Z" fill="#ea580c" stroke="#c2410c" strokeWidth="2" />
+                    <path
+                      d="M 62 120 L 72 120 L 70 134 L 64 134 Z"
+                      fill="#ea580c"
+                      stroke="#c2410c"
+                      strokeWidth="2"
+                    />
                     {/* Dotted pointer lines */}
-                    <line x1="26" y1="52" x2="8" y2="34" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="3 3" />
-                    <line x1="105" y1="48" x2="140" y2="32" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="3 3" />
+                    <line
+                      x1="26"
+                      y1="52"
+                      x2="8"
+                      y2="34"
+                      stroke="#94a3b8"
+                      strokeWidth="1.2"
+                      strokeDasharray="3 3"
+                    />
+                    <line
+                      x1="105"
+                      y1="48"
+                      x2="140"
+                      y2="32"
+                      stroke="#94a3b8"
+                      strokeWidth="1.2"
+                      strokeDasharray="3 3"
+                    />
                     <line x1="68" y1="120" x2="68" y2="134" stroke="#e11d48" strokeWidth="2" />
                   </svg>
 
@@ -183,13 +227,60 @@ export default function EditorialCard({
               ) : isEye ? (
                 <div className="relative h-40 sm:h-44 w-full flex items-center justify-center">
                   <svg viewBox="0 0 160 130" className="w-full h-full max-w-[240px]">
-                    <circle cx="85" cy="65" r="46" fill="#fef08a" stroke="#ca8a04" strokeWidth="2" opacity="0.65" />
-                    <path d="M 52 40 A 42 42 0 0 0 52 90 A 46 46 0 0 1 52 40 Z" fill="#bae6fd" stroke="#0284c7" strokeWidth="2" />
-                    <ellipse cx="66" cy="65" rx="7" ry="20" fill="#e0f2fe" stroke="#38bdf8" strokeWidth="2" />
-                    <path d="M 85 24 Q 120 40 120 65 Q 120 90 85 106" stroke="#ef4444" strokeWidth="2.5" fill="none" />
-                    <path d="M 125 60 L 150 56 L 150 74 L 125 70 Z" fill="#fed7aa" stroke="#ea580c" strokeWidth="1.8" />
-                    <line x1="52" y1="46" x2="30" y2="34" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="3 3" />
-                    <line x1="88" y1="26" x2="115" y2="16" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="3 3" />
+                    <circle
+                      cx="85"
+                      cy="65"
+                      r="46"
+                      fill="#fef08a"
+                      stroke="#ca8a04"
+                      strokeWidth="2"
+                      opacity="0.65"
+                    />
+                    <path
+                      d="M 52 40 A 42 42 0 0 0 52 90 A 46 46 0 0 1 52 40 Z"
+                      fill="#bae6fd"
+                      stroke="#0284c7"
+                      strokeWidth="2"
+                    />
+                    <ellipse
+                      cx="66"
+                      cy="65"
+                      rx="7"
+                      ry="20"
+                      fill="#e0f2fe"
+                      stroke="#38bdf8"
+                      strokeWidth="2"
+                    />
+                    <path
+                      d="M 85 24 Q 120 40 120 65 Q 120 90 85 106"
+                      stroke="#ef4444"
+                      strokeWidth="2.5"
+                      fill="none"
+                    />
+                    <path
+                      d="M 125 60 L 150 56 L 150 74 L 125 70 Z"
+                      fill="#fed7aa"
+                      stroke="#ea580c"
+                      strokeWidth="1.8"
+                    />
+                    <line
+                      x1="52"
+                      y1="46"
+                      x2="30"
+                      y2="34"
+                      stroke="#94a3b8"
+                      strokeWidth="1.2"
+                      strokeDasharray="3 3"
+                    />
+                    <line
+                      x1="88"
+                      y1="26"
+                      x2="115"
+                      y2="16"
+                      stroke="#94a3b8"
+                      strokeWidth="1.2"
+                      strokeDasharray="3 3"
+                    />
                   </svg>
                   <span className="absolute top-1 left-2 rounded-full bg-[#e11d48] text-white text-[10px] font-semibold px-3 py-1 ring-4 ring-pink-200/70 dark:ring-pink-900/60">
                     Cornea
@@ -273,7 +364,9 @@ export default function EditorialCard({
                   <div className="h-16 w-16 rounded-3xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800 flex items-center justify-center text-3xl shadow-sm mb-2">
                     {emoji}
                   </div>
-                  <span className="text-xs text-zinc-400 font-medium">Visual Active Recall Prompt</span>
+                  <span className="text-xs text-zinc-400 font-medium">
+                    Visual Active Recall Prompt
+                  </span>
                 </div>
               )}
             </div>
@@ -298,9 +391,7 @@ export default function EditorialCard({
           </div>
 
           {/* ════════════ BACK — Solution & Spaced Repetition Ratings ════════════ */}
-          <div
-            className="absolute inset-0 rounded-[32px] sm:rounded-[36px] overflow-hidden border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl shadow-blue-500/5 [transform:rotateY(180deg)] [backface-visibility:hidden] flex flex-col justify-between w-full h-full p-6 sm:p-7 box-border"
-          >
+          <div className="absolute inset-0 rounded-[32px] sm:rounded-[36px] overflow-hidden border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl shadow-blue-500/5 [transform:rotateY(180deg)] [backface-visibility:hidden] flex flex-col justify-between w-full h-full p-6 sm:p-7 box-border">
             {/* 1. Header Row */}
             <div className="flex items-center justify-between pb-2 border-b border-zinc-100 dark:border-zinc-800 shrink-0">
               <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
@@ -388,7 +479,6 @@ export default function EditorialCard({
                 </button>
               </div>
             </div>
-
           </div>
         </div>
       </div>

@@ -25,8 +25,10 @@ const MODE_DIRECTIVES: Record<NeuralResponseMode, string> = {
 
 const LANGUAGE_DIRECTIVES: Record<NeuralLanguage, string> = {
   english: 'Reply in clear, natural English.',
-  hindi: 'Reply naturally in Hindi (Devanagari script), keeping technical terms, code, and formulas in standard English/LaTeX where clearer.',
-  hinglish: 'Reply naturally in friendly Hinglish (Roman script), keeping technical terms, code, commands, and formulas in clean English.',
+  hindi:
+    'Reply naturally in Hindi (Devanagari script), keeping technical terms, code, and formulas in standard English/LaTeX where clearer.',
+  hinglish:
+    'Reply naturally in friendly Hinglish (Roman script), keeping technical terms, code, commands, and formulas in clean English.',
 };
 
 export function buildModeDirective(mode: NeuralResponseMode): string {

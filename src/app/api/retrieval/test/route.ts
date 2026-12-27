@@ -10,7 +10,9 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(req: NextRequest) {
   try {
-    const query = req.nextUrl.searchParams.get('q') || 'What are the main concepts of operating system synchronization?';
+    const query =
+      req.nextUrl.searchParams.get('q') ||
+      'What are the main concepts of operating system synchronization?';
     const k = parseInt(req.nextUrl.searchParams.get('k') || '5', 10);
     const filterDocId = req.nextUrl.searchParams.get('docId') || undefined;
     const enableReranking = req.nextUrl.searchParams.get('rerank') !== 'false';
@@ -29,7 +31,7 @@ export async function GET(req: NextRequest) {
       success: true,
       ...result,
     });
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
       {
         success: false,

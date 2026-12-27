@@ -27,8 +27,7 @@ export interface SubjectNotebook {
 }
 
 // ─── Storage key helpers ───────────────────────────────────────────────────────
-const storageKey = (subject: string) =>
-  `nk-notebook-${subject.toLowerCase().replace(/\s+/g, '-')}`;
+const storageKey = (subject: string) => `nk-notebook-${subject.toLowerCase().replace(/\s+/g, '-')}`;
 
 // ─── In-memory & Session-only guest store ─────────────────────────────────────
 // Guests can create and access notebooks during the active browser session only.
@@ -50,7 +49,9 @@ function setGuestSessionStorage<T>(key: string, value: T): void {
   if (typeof window === 'undefined') return;
   try {
     sessionStorage.setItem(key, JSON.stringify(value));
-  } catch {}
+  } catch {
+    /* Optional operation, continue on failure. */
+  }
 }
 
 if (typeof window !== 'undefined') {
@@ -65,7 +66,9 @@ if (typeof window !== 'undefined') {
             localStorage.removeItem(key);
           }
         });
-      } catch {}
+      } catch {
+        /* Optional operation, continue on failure. */
+      }
     }
   });
 }
@@ -96,7 +99,9 @@ export function getNotebook(subject: string): SubjectNotebook {
   if (isGuestSession()) {
     const mem = guestNotebooksMemory.get(subject.toLowerCase());
     if (mem) return mem;
-    const sessionSaved = getGuestSessionStorage<SubjectNotebook>(`guest-nk-notebook-${subject.toLowerCase()}`);
+    const sessionSaved = getGuestSessionStorage<SubjectNotebook>(
+      `guest-nk-notebook-${subject.toLowerCase()}`
+    );
     if (sessionSaved) {
       guestNotebooksMemory.set(subject.toLowerCase(), sessionSaved);
       return sessionSaved;
@@ -146,7 +151,9 @@ export async function getNotebookWithFallback(subject: string): Promise<SubjectN
     if (remote.entries.length > 0 && typeof window !== 'undefined') {
       try {
         localStorage.setItem(storageKey(subject), JSON.stringify(remote));
-      } catch {}
+      } catch {
+        /* Optional operation, continue on failure. */
+      }
     }
 
     return remote;
@@ -172,7 +179,9 @@ export function mergeRemoteNotebooks(
       if (!localIsNewer) {
         localStorage.setItem(storageKey(subject), JSON.stringify(notebook));
       }
-    } catch {}
+    } catch {
+      /* Optional operation, continue on failure. */
+    }
   }
   window.dispatchEvent(new CustomEvent('nk-notebook-change', { detail: { bulk: true } }));
 }
@@ -321,13 +330,12 @@ export function mergeRemoteSubjects(remote: Subject[]): void {
     const local = getSubjects();
     // Build a merged set: local entries win (may have offline additions)
     const localIds = new Set(local.map((s) => s.id));
-    const merged = [
-      ...local,
-      ...remote.filter((s) => !localIds.has(s.id)),
-    ];
+    const merged = [...local, ...remote.filter((s) => !localIds.has(s.id))];
     localStorage.setItem('nk-custom-subjects', JSON.stringify(merged));
     window.dispatchEvent(new Event('nk-subjects-changed'));
-  } catch {}
+  } catch {
+    /* Optional operation, continue on failure. */
+  }
 }
 
 /** Sync subjects list to Supabase (shared helper for add/delete/rename). */
@@ -431,7 +439,10 @@ export async function renameSubject(subjectId: string, newName: string): Promise
     setGuestSessionStorage('guest-nk-subjects', updated);
     guestNotebooksMemory.delete(oldName.toLowerCase());
     guestNotebooksMemory.set(newName.toLowerCase(), { ...oldNotebook, subject: newName });
-    setGuestSessionStorage(`guest-nk-notebook-${newName.toLowerCase()}`, { ...oldNotebook, subject: newName });
+    setGuestSessionStorage(`guest-nk-notebook-${newName.toLowerCase()}`, {
+      ...oldNotebook,
+      subject: newName,
+    });
     window.dispatchEvent(new Event('nk-subjects-changed'));
     return updated;
   }

@@ -1,7 +1,6 @@
-import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Sparkles, ShieldCheck, BookOpen, Brain, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 
 export default function PublicFooter() {
   return (
@@ -17,7 +16,8 @@ export default function PublicFooter() {
               </span>
             </Link>
             <p className="mt-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-              AI-powered academic study workspace. Transform notes into interactive flashcards, practice quizzes, and syllabus-aligned revision roadmaps.
+              AI-powered academic study workspace. Transform notes into interactive flashcards,
+              practice quizzes, and syllabus-aligned revision roadmaps.
             </p>
             <div className="mt-4 flex items-center gap-2 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
               <ShieldCheck size={14} className="shrink-0" />
@@ -139,7 +139,10 @@ export default function PublicFooter() {
               </li>
               <li className="pt-2 text-[11px] text-zinc-500">
                 Institutional queries:{' '}
-                <a href="mailto:support@emate.live" className="text-blue-600 underline dark:text-blue-400">
+                <a
+                  href="mailto:support@emate.live"
+                  className="text-blue-600 underline dark:text-blue-400"
+                >
                   support@emate.live
                 </a>
               </li>
@@ -149,7 +152,9 @@ export default function PublicFooter() {
 
         {/* Bottom Bar */}
         <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-zinc-200/80 pt-6 text-xs text-zinc-500 sm:flex-row dark:border-zinc-800/80">
-          <p>© {new Date().getFullYear()} e-Mate AI Technologies. Built for focused student learning.</p>
+          <p>
+            © {new Date().getFullYear()} e-Mate AI Technologies. Built for focused student learning.
+          </p>
           <div className="flex items-center gap-4">
             <Link href="/" className="hover:text-zinc-800 dark:hover:text-zinc-200">
               Study Workspace

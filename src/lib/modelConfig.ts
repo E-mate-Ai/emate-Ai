@@ -23,7 +23,8 @@ export const ALL_FREE_MODELS: AIModelDefinition[] = [
     id: 'emate',
     name: 'e-Mate',
     badge: 'Flagship • Resilient Mesh',
-    description: 'Proprietary AI study mentor with automatic failover across live free OpenRouter models',
+    description:
+      'Proprietary AI study mentor with automatic failover across live free OpenRouter models',
     isFlagship: true,
     category: 'Flagship',
     pricing: 'free',
@@ -32,7 +33,8 @@ export const ALL_FREE_MODELS: AIModelDefinition[] = [
     id: 'openrouter/free',
     name: 'Auto Free Mesh',
     badge: 'Live Auto • Free',
-    description: 'Dynamically routes to the highest-availability live free model on OpenRouter with zero credits needed',
+    description:
+      'Dynamically routes to the highest-availability live free model on OpenRouter with zero credits needed',
     category: 'Other',
     pricing: 'free',
     contextLength: 200000,
@@ -171,9 +173,10 @@ export const FREE_CASCADE_SLUGS: string[] = [
  * followed by all other free models in priority order.
  */
 export function getFreeModelCascade(preferredModel?: string): string[] {
-  const primary = preferredModel && preferredModel !== 'emate'
-    ? resolveModelId(preferredModel)
-    : resolveModelId('emate');
+  const primary =
+    preferredModel && preferredModel !== 'emate'
+      ? resolveModelId(preferredModel)
+      : resolveModelId('emate');
 
   const ordered = [primary, ...FREE_CASCADE_SLUGS];
   // Deduplicate while preserving first appearance

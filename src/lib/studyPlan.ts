@@ -121,4 +121,3 @@ export function buildStudyPlanContext(plan: StudyPlan | null): string {
 
   return lines.join('\n');
 }
-

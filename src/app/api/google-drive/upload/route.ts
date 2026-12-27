@@ -4,7 +4,9 @@ import { cookies } from 'next/headers';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-async function refreshAccessToken(refreshToken: string): Promise<{ accessToken: string; expiresIn: number } | null> {
+async function refreshAccessToken(
+  refreshToken: string
+): Promise<{ accessToken: string; expiresIn: number } | null> {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   if (!clientId || !clientSecret) return null;
@@ -54,7 +56,8 @@ export async function POST(request: NextRequest) {
   if (!clientId || !clientSecret) {
     return NextResponse.json(
       {
-        error: 'Google Drive OAuth is not configured on the server. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.',
+        error:
+          'Google Drive OAuth is not configured on the server. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.',
         code: 'google_drive_not_configured',
       },
       { status: 503 }
@@ -87,7 +90,8 @@ export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
     const file = formData.get('file');
-    const title = String(formData.get('title') || 'Untitled Document').trim() || 'Untitled Document';
+    const title =
+      String(formData.get('title') || 'Untitled Document').trim() || 'Untitled Document';
     const format = String(formData.get('format') || 'docx').toLowerCase();
 
     if (!(file instanceof Blob)) {
@@ -171,7 +175,9 @@ export async function POST(request: NextRequest) {
     });
 
     if (refreshedExpiresIn) {
-      const isHttps = request.nextUrl.protocol === 'https:' || request.headers.get('x-forwarded-proto') === 'https';
+      const isHttps =
+        request.nextUrl.protocol === 'https:' ||
+        request.headers.get('x-forwarded-proto') === 'https';
       response.cookies.set('google_drive_access_token', accessToken, {
         httpOnly: true,
         secure: isHttps,
@@ -182,7 +188,7 @@ export async function POST(request: NextRequest) {
     }
 
     return response;
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Google Drive Upload Error]:', err);
     return NextResponse.json(
       { error: err?.message || 'Failed to upload document to Google Drive.' },

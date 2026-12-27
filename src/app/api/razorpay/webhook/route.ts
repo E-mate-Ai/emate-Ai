@@ -11,49 +11,34 @@ export async function POST(req: NextRequest) {
 
     if (!secret) {
       console.error('[razorpay/webhook] RAZORPAY_WEBHOOK_SECRET is not configured.');
-      return NextResponse.json(
-        { error: 'Webhook secret not configured' },
-        { status: 500 }
-      );
+      return NextResponse.json({ error: 'Webhook secret not configured' }, { status: 500 });
     }
 
     if (!signature) {
-      return NextResponse.json(
-        { error: 'Missing x-razorpay-signature header' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Missing x-razorpay-signature header' }, { status: 400 });
     }
 
     const rawBody = await req.text();
-    const expectedSignature = crypto
-      .createHmac('sha256', secret)
-      .update(rawBody)
-      .digest('hex');
+    const expectedSignature = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
 
     const expectedBuf = Buffer.from(expectedSignature);
     const receivedBuf = Buffer.from(signature);
 
     if (expectedBuf.length !== receivedBuf.length) {
       console.warn('[razorpay/webhook] Signature length mismatch.');
-      return NextResponse.json(
-        { error: 'Invalid webhook signature length' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Invalid webhook signature length' }, { status: 401 });
     }
 
     const isAuthentic = crypto.timingSafeEqual(expectedBuf, receivedBuf);
     if (!isAuthentic) {
       console.warn('[razorpay/webhook] Signature verification failed.');
-      return NextResponse.json(
-        { error: 'Invalid webhook signature' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 401 });
     }
 
     const eventData = JSON.parse(rawBody);
     const { event, payload } = eventData;
 
-    console.log(`[razorpay/webhook] Received verified event: ${event}`);
+    console.info(`[razorpay/webhook] Received verified event: ${event}`);
 
     if (event === 'payment.captured' || event === 'order.paid') {
       const paymentEntity = payload?.payment?.entity;
@@ -61,14 +46,8 @@ export async function POST(req: NextRequest) {
 
       const paymentId = paymentEntity?.id || '';
       const orderId = paymentEntity?.order_id || orderEntity?.id || '';
-      const planTier =
-        paymentEntity?.notes?.planTier ||
-        orderEntity?.notes?.planTier ||
-        'growth';
-      const userId =
-        paymentEntity?.notes?.userId ||
-        orderEntity?.notes?.userId ||
-        null;
+      const planTier = paymentEntity?.notes?.planTier || orderEntity?.notes?.planTier || 'growth';
+      const userId = paymentEntity?.notes?.userId || orderEntity?.notes?.userId || null;
       const userEmail =
         paymentEntity?.email ||
         paymentEntity?.notes?.userEmail ||
@@ -94,7 +73,7 @@ export async function POST(req: NextRequest) {
           source: 'webhook',
         });
 
-        console.log('[razorpay/webhook] Webhook entitlement processed successfully:', result);
+        console.info('[razorpay/webhook] Webhook entitlement processed successfully.');
         return NextResponse.json({ received: true, status: 'processed', result });
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Database update failed';

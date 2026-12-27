@@ -26,10 +26,7 @@ function formatPrice(amount: number, cfg: CurrencyConfig): string {
   return amount === 0 ? '$0' : `$${amount}`;
 }
 
-function tierPrice(
-  tier: 'free' | 'growth' | 'scale',
-  cfg: CurrencyConfig
-): string {
+function tierPrice(tier: 'free' | 'growth' | 'scale', cfg: CurrencyConfig): string {
   if (cfg.currency === 'INR') {
     return formatPrice(INR_PRICES[tier], cfg);
   }
@@ -58,7 +55,9 @@ export function useGeoCurrency() {
         if (!cancelled) setLoading(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const active = manualOverride ?? config;

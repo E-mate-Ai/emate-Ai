@@ -1,10 +1,14 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
 import AppLayout from '@/components/AppLayout';
-import type { FlashcardDeck, Flashcard } from '@/lib/flashcards/types';
-import { getLocalDecks, STARTER_DECKS, getDeckProgress, saveLocalDeck } from '@/lib/flashcards/storage';
+import type { FlashcardDeck } from '@/lib/flashcards/types';
+import {
+  getLocalDecks,
+  STARTER_DECKS,
+  getDeckProgress,
+  saveLocalDeck,
+} from '@/lib/flashcards/storage';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import FlashcardLearningView from '@/components/flashcards/FlashcardLearningView';
 import FlashcardGeneratorPanel from '@/components/flashcards/FlashcardGeneratorPanel';
@@ -24,22 +28,14 @@ import {
   ClockIcon,
   RectangleStackIcon,
   EyeIcon,
-  PlayIcon,
   CheckCircleIcon,
   PlusIcon,
-  ChevronRightIcon,
   BoltIcon,
-  MicrophoneIcon,
   ShieldCheckIcon,
   ArrowPathIcon,
   ExclamationTriangleIcon,
-  AdjustmentsHorizontalIcon,
 } from '@heroicons/react/24/outline';
-import {
-  PlayIcon as PlayIconSolid,
-  SparklesIcon as SparklesIconSolid,
-  CheckBadgeIcon,
-} from '@heroicons/react/24/solid';
+import { PlayIcon as PlayIconSolid } from '@heroicons/react/24/solid';
 
 /* ─── Subject filter options ─── */
 const SUBJECT_FILTERS = [
@@ -51,19 +47,10 @@ const SUBJECT_FILTERS = [
   'Physics',
 ];
 
-const QUICK_DECKS = [
-  { topic: 'Cell Biology & Mitosis Phase Diagrams', subject: 'Biology', count: 8 },
-  { topic: 'Organic Chemistry Reaction Mechanisms', subject: 'Chemistry', count: 10 },
-  { topic: 'Data Structures: Graphs & Hashmaps', subject: 'Computer Science', count: 8 },
-  { topic: 'Human Brain Anatomy & Neurotransmitters', subject: 'Medicine', count: 10 },
-];
-
 /* ─── Bento Deck Card (Spacious, Uncongested & Elegant) ─── */
 function BentoDeckCard({
   deck,
   onStudy,
-  onPreview,
-  isDark,
 }: {
   deck: FlashcardDeck;
   onStudy: () => void;
@@ -99,12 +86,12 @@ function BentoDeckCard({
       <div>
         {/* Top Header: Subject pill + Difficulty label (Clean & non-clipping) */}
         <div className="flex items-center justify-between gap-3 mb-4">
-          <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold border ${subjectPillColor(deck.subject)}`}>
+          <span
+            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold border ${subjectPillColor(deck.subject)}`}
+          >
             {deck.subject}
           </span>
-          <span className="text-xs font-medium text-zinc-400 capitalize">
-            {deck.difficulty}
-          </span>
+          <span className="text-xs font-medium text-zinc-400 capitalize">{deck.difficulty}</span>
         </div>
 
         {/* Spacious Thumbnail Frame */}
@@ -176,7 +163,9 @@ export default function AIFlashcardGeneratorPage() {
   const { isDark } = useAppTheme();
   const [decks, setDecks] = useState<FlashcardDeck[]>(STARTER_DECKS);
   const [activeDeck, setActiveDeck] = useState<FlashcardDeck | null>(null);
-  const [currentView, setCurrentView] = useState<'home' | 'learn' | 'create' | 'library' | 'pdf'>('home');
+  const [currentView, setCurrentView] = useState<'home' | 'learn' | 'create' | 'library' | 'pdf'>(
+    'home'
+  );
 
   // PDF upload state
   const [pdfText, setPdfText] = useState('');
@@ -199,8 +188,6 @@ export default function AIFlashcardGeneratorPage() {
     return () => window.removeEventListener('storage', handler);
   }, []);
 
-  const featuredDeck = decks[0] || STARTER_DECKS[0];
-
   const filteredDecks = decks.filter((deck) => {
     if (subjectFilter === 'All subjects') return true;
     return deck.subject?.toLowerCase() === subjectFilter.toLowerCase();
@@ -219,7 +206,7 @@ export default function AIFlashcardGeneratorPage() {
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  const handleQuickDeck = (topic: string, subject: string, count: number) => {
+  const handleQuickDeck = (topic: string, _subject: string, _count: number) => {
     setQuickTopic(topic);
     setCurrentView('create');
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'instant' });
@@ -255,7 +242,7 @@ export default function AIFlashcardGeneratorPage() {
       setActiveDeck(deck);
       setCurrentView('learn');
       if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'instant' });
-    } catch (err: any) {
+    } catch (err) {
       setPdfError(err?.message || 'Failed to generate flashcards from PDF. Please try again.');
     } finally {
       setPdfGenerating(false);
@@ -338,7 +325,8 @@ export default function AIFlashcardGeneratorPage() {
                 Transform PDF into Visual Flashcards
               </h1>
               <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400 max-w-[54ch] font-normal leading-relaxed">
-                Upload lecture notes, syllabus chapters, or research papers. Our AI extracts core concepts and pairs them with high-yield recall questions.
+                Upload lecture notes, syllabus chapters, or research papers. Our AI extracts core
+                concepts and pairs them with high-yield recall questions.
               </p>
             </div>
 
@@ -369,7 +357,11 @@ export default function AIFlashcardGeneratorPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => { setPdfText(''); setPdfFileName(''); setPdfError(null); }}
+                      onClick={() => {
+                        setPdfText('');
+                        setPdfFileName('');
+                        setPdfError(null);
+                      }}
                       className="shrink-0 text-xs font-semibold text-emerald-800 dark:text-emerald-200 underline cursor-pointer"
                     >
                       Change File
@@ -463,16 +455,13 @@ export default function AIFlashcardGeneratorPage() {
     <AppLayout>
       <main className="min-h-[calc(100vh-64px)] w-full bg-gradient-to-b from-sky-100/80 via-blue-50/30 to-slate-50/80 dark:from-slate-950 dark:via-blue-950/20 dark:to-zinc-950 transition-colors duration-300">
         <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10">
-
           {/* ══════════════ 1. FLASHCARD HERO SECTION (EXACT REFERENCE DESIGN) ══════════════ */}
           <section className="relative overflow-hidden rounded-[32px] sm:rounded-[40px] bg-gradient-to-br from-[#1e40af] via-[#2563eb] to-[#0284c7] p-6 sm:p-10 lg:p-12 shadow-2xl shadow-blue-500/20">
-
             {/* Subtle atmospheric glow lights */}
             <div className="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-sky-400/20 blur-3xl" />
             <div className="pointer-events-none absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-indigo-700/30 blur-3xl" />
 
             <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-
               {/* Left Column: Hero Copy & Value Props */}
               <div className="lg:col-span-6 space-y-6">
                 <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3.5 py-1 text-xs font-medium text-white/95 backdrop-blur-sm">
@@ -491,14 +480,16 @@ export default function AIFlashcardGeneratorPage() {
                   <div className="flex items-start gap-3 rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-xs">
                     <span className="text-2xl shrink-0 mt-0.5">🤖</span>
                     <p className="text-xs sm:text-sm font-normal text-white/95 leading-relaxed">
-                      <strong className="font-semibold text-white">Our AI transforms</strong> your study material into exam questions with solutions.
+                      <strong className="font-semibold text-white">Our AI transforms</strong> your
+                      study material into exam questions with solutions.
                     </p>
                   </div>
 
                   <div className="flex items-start gap-3 rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-xs">
                     <span className="text-2xl shrink-0 mt-0.5">🏆</span>
                     <p className="text-xs sm:text-sm font-normal text-white/95 leading-relaxed">
-                      <strong className="font-semibold text-white">Master them</strong> by simply following your personalized learning plan.
+                      <strong className="font-semibold text-white">Master them</strong> by simply
+                      following your personalized learning plan.
                     </p>
                   </div>
                 </div>
@@ -509,7 +500,8 @@ export default function AIFlashcardGeneratorPage() {
                     type="button"
                     onClick={() => {
                       setCurrentView('create');
-                      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'instant' });
+                      if (typeof window !== 'undefined')
+                        window.scrollTo({ top: 0, behavior: 'instant' });
                     }}
                     className="inline-flex items-center gap-2 rounded-full bg-white text-zinc-900 font-semibold px-6 py-3 text-xs sm:text-sm hover:bg-zinc-100 transition shadow-lg active:scale-95 cursor-pointer"
                   >
@@ -521,7 +513,8 @@ export default function AIFlashcardGeneratorPage() {
                     type="button"
                     onClick={() => {
                       setCurrentView('pdf');
-                      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'instant' });
+                      if (typeof window !== 'undefined')
+                        window.scrollTo({ top: 0, behavior: 'instant' });
                     }}
                     className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 hover:bg-white/20 text-white font-medium px-5 py-3 text-xs sm:text-sm backdrop-blur-sm transition active:scale-95 cursor-pointer"
                   >
@@ -537,17 +530,17 @@ export default function AIFlashcardGeneratorPage() {
                   onSelectDeck={(topic) => handleQuickDeck(topic, 'Biology', 10)}
                 />
               </div>
-
             </div>
-
           </section>
 
           {/* ══════════════ 2. SEARCH & PDF QUICK ACTION BAR ══════════════ */}
           <div className="rounded-3xl border border-white/90 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/90 p-4 sm:p-5 shadow-xl shadow-blue-500/5">
             <div className="flex flex-col md:flex-row items-center gap-3">
-
               {/* Search input with pill styling */}
-              <form onSubmit={handleHeroSubmit} className="flex-1 w-full flex items-center rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/50 px-3.5 py-2.5 focus-within:border-blue-500 focus-within:bg-white dark:focus-within:bg-zinc-900 transition">
+              <form
+                onSubmit={handleHeroSubmit}
+                className="flex-1 w-full flex items-center rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/50 px-3.5 py-2.5 focus-within:border-blue-500 focus-within:bg-white dark:focus-within:bg-zinc-900 transition"
+              >
                 <MagnifyingGlassIcon className="h-4 w-4 text-zinc-400 shrink-0 stroke-[1.8]" />
                 <input
                   ref={searchInputRef}
@@ -573,7 +566,8 @@ export default function AIFlashcardGeneratorPage() {
                   type="button"
                   onClick={() => {
                     setCurrentView('pdf');
-                    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'instant' });
+                    if (typeof window !== 'undefined')
+                      window.scrollTo({ top: 0, behavior: 'instant' });
                   }}
                   className="w-full md:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/80 hover:bg-blue-50 hover:border-blue-300 dark:bg-zinc-800/60 dark:hover:bg-zinc-800 px-4 py-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 transition cursor-pointer shadow-2xs"
                 >
@@ -590,7 +584,6 @@ export default function AIFlashcardGeneratorPage() {
                   <span>All ({decks.length})</span>
                 </button>
               </div>
-
             </div>
           </div>
 
@@ -682,10 +675,34 @@ export default function AIFlashcardGeneratorPage() {
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {[
-                { step: '1', title: 'Inspect Concept', desc: 'Study the verified scientific diagram before flipping.', color: 'text-blue-600', icon: EyeIcon },
-                { step: '2', title: 'Active Recall', desc: 'Attempt to derive the answer from memory without hints.', color: 'text-indigo-600', icon: AcademicCapIcon },
-                { step: '3', title: 'Self-Grade', desc: 'Rate your recall as Again, Hard, Good, or Easy.', color: 'text-amber-500', icon: BoltIcon },
-                { step: '4', title: 'Spaced Repetition', desc: 'Weak cards resurface at optimal forgetting intervals.', color: 'text-emerald-600', icon: ShieldCheckIcon },
+                {
+                  step: '1',
+                  title: 'Inspect Concept',
+                  desc: 'Study the verified scientific diagram before flipping.',
+                  color: 'text-blue-600',
+                  icon: EyeIcon,
+                },
+                {
+                  step: '2',
+                  title: 'Active Recall',
+                  desc: 'Attempt to derive the answer from memory without hints.',
+                  color: 'text-indigo-600',
+                  icon: AcademicCapIcon,
+                },
+                {
+                  step: '3',
+                  title: 'Self-Grade',
+                  desc: 'Rate your recall as Again, Hard, Good, or Easy.',
+                  color: 'text-amber-500',
+                  icon: BoltIcon,
+                },
+                {
+                  step: '4',
+                  title: 'Spaced Repetition',
+                  desc: 'Weak cards resurface at optimal forgetting intervals.',
+                  color: 'text-emerald-600',
+                  icon: ShieldCheckIcon,
+                },
               ].map((s) => {
                 const Icon = s.icon;
                 return (
@@ -707,7 +724,6 @@ export default function AIFlashcardGeneratorPage() {
               })}
             </div>
           </div>
-
         </div>
 
         <PublicFooter />

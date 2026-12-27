@@ -4,7 +4,7 @@ import Script from 'next/script';
 import AppLayout from '@/components/AppLayout';
 import PublicFooter from '@/components/PublicFooter';
 import Breadcrumbs from '@/components/Breadcrumbs';
-import { Sparkles, HelpCircle, ArrowRight } from 'lucide-react';
+import { Sparkles, HelpCircle } from 'lucide-react';
 
 export const metadata: Metadata = {
   title: 'FAQ — Common Questions About e-Mate AI',
@@ -110,7 +110,8 @@ export default function FAQPage() {
           </h1>
 
           <p className="mt-4 max-w-3xl text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
-            Have questions about how e-Mate organizes your syllabus, builds active recall study decks, or protects your coursework? Find answers below.
+            Have questions about how e-Mate organizes your syllabus, builds active recall study
+            decks, or protects your coursework? Find answers below.
           </p>
 
           <div className="mt-8 space-y-4">
@@ -120,7 +121,10 @@ export default function FAQPage() {
                 className="rounded-2xl border border-zinc-200 bg-zinc-50 p-6 transition dark:border-zinc-800 dark:bg-zinc-800/60"
               >
                 <h2 className="text-lg font-bold text-zinc-900 dark:text-white flex items-start gap-3">
-                  <HelpCircle className="mt-1 text-blue-600 dark:text-blue-400 shrink-0" size={18} />
+                  <HelpCircle
+                    className="mt-1 text-blue-600 dark:text-blue-400 shrink-0"
+                    size={18}
+                  />
                   <span>{item.question}</span>
                 </h2>
                 <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300 pl-7">
@@ -133,8 +137,12 @@ export default function FAQPage() {
           {/* Quick links */}
           <div className="mt-10 rounded-2xl border border-zinc-200 bg-blue-50/50 p-6 dark:border-zinc-800 dark:bg-blue-950/20 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
-              <p className="font-bold text-sm text-zinc-900 dark:text-white">Ready to start studying smarter?</p>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400">Join thousands of students building high-yield revision routines.</p>
+              <p className="font-bold text-sm text-zinc-900 dark:text-white">
+                Ready to start studying smarter?
+              </p>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                Join thousands of students building high-yield revision routines.
+              </p>
             </div>
             <Link
               href="/"

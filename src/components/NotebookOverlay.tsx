@@ -6,12 +6,10 @@ import DeleteButton from '@/components/ui/DeleteButton';
 import { toast } from 'sonner';
 import {
   getNotebook,
-  saveNotebook,
   appendToNotebook,
   deleteNotebookEntry,
   clearNotebook,
   SubjectNotebook,
-  NotebookEntry,
 } from '@/lib/notebook';
 
 interface NotebookOverlayProps {
@@ -24,20 +22,20 @@ export default function NotebookOverlay({ subjectName, onClose, theme }: Noteboo
   const [notebook, setNotebook] = useState<SubjectNotebook | null>(null);
   const [newNote, setNewNote] = useState('');
 
-  const refreshNotebook = () => {
+  const refreshNotebook = React.useCallback(() => {
     setNotebook(getNotebook(subjectName));
-  };
+  }, [subjectName]);
 
   useEffect(() => {
     refreshNotebook();
-    const handleNotebookChange = (e: any) => {
+    const handleNotebookChange = (e: CustomEvent<{ subject?: string }>) => {
       if (e.detail?.subject === subjectName) {
         refreshNotebook();
       }
     };
     window.addEventListener('nk-notebook-change', handleNotebookChange);
     return () => window.removeEventListener('nk-notebook-change', handleNotebookChange);
-  }, [subjectName]);
+  }, [subjectName, refreshNotebook]);
 
   const handleAddNote = () => {
     const text = newNote.trim();
@@ -123,7 +121,9 @@ export default function NotebookOverlay({ subjectName, onClose, theme }: Noteboo
 
         {/* Add Quick Note Section */}
         <div className="p-4 rounded-2xl border" style={{ borderColor: bdr, background: surface }}>
-          <label htmlFor="new-notebook-note" className="text-sm font-semibold mb-2 block">Add study notes or pyqs</label>
+          <label htmlFor="new-notebook-note" className="text-sm font-semibold mb-2 block">
+            Add study notes or pyqs
+          </label>
           <div className="flex gap-2 items-center">
             <textarea
               id="new-notebook-note"

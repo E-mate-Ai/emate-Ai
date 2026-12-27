@@ -11,6 +11,7 @@ import { createClient as createSupabaseServer } from '@/lib/supabase/server';
 export interface VectorSearchParams {
   /** 768-dimensional float array embedding for query */
   queryEmbedding: number[];
+  provider?: 'gemini' | 'local_fallback';
   /** Maximum number of chunks to retrieve (default: 5) */
   matchCount?: number;
   /** Filter to a specific document ID (optional) */
@@ -41,9 +42,7 @@ export interface MatchedChunkRow {
  * Executes a cosine similarity search against pgvector in Supabase Postgres.
  * Returns chunks structured according to RetrievedChunk with relevanceScore populated.
  */
-export async function searchSimilarChunks(
-  params: VectorSearchParams
-): Promise<RetrievedChunk[]> {
+export async function searchSimilarChunks(params: VectorSearchParams): Promise<RetrievedChunk[]> {
   const {
     queryEmbedding,
     matchCount = 5,
@@ -62,7 +61,7 @@ export async function searchSimilarChunks(
 
   const { data, error } = await supabase.rpc('match_document_chunks', {
     query_embedding: queryEmbedding,
-    match_count: matchCount,
+    match_count: params.provider ? matchCount * 3 : matchCount,
     filter_document_id: filterDocumentId,
     filter_user_id: filterUserId,
     similarity_threshold: similarityThreshold,
@@ -76,21 +75,24 @@ export async function searchSimilarChunks(
     return [];
   }
 
-  return (data as MatchedChunkRow[]).map((row) => ({
-    id: row.id,
-    source: row.source,
-    pageOrSection: row.page_or_section || undefined,
-    text: row.text,
-    relevanceScore: Number(row.similarity.toFixed(4)),
-    metadata: {
-      ...row.metadata,
-      documentId: row.document_id,
-      positionIndex: row.position_index,
-      heading: row.heading || undefined,
-      headingLevel: row.heading_level || undefined,
-      pageNumber: row.page_number || undefined,
-    },
-  }));
+  return (data as MatchedChunkRow[])
+    .filter((row) => !params.provider || row.metadata?.embeddingProvider === params.provider)
+    .slice(0, matchCount)
+    .map((row) => ({
+      id: row.id,
+      source: row.source,
+      pageOrSection: row.page_or_section || undefined,
+      text: row.text,
+      relevanceScore: Number(row.similarity.toFixed(4)),
+      metadata: {
+        ...row.metadata,
+        documentId: row.document_id,
+        positionIndex: row.position_index,
+        heading: row.heading || undefined,
+        headingLevel: row.heading_level || undefined,
+        pageNumber: row.page_number || undefined,
+      },
+    }));
 }
 
 /**

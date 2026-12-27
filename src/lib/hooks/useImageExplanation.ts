@@ -41,8 +41,7 @@ export function useImageExplanation() {
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
-          const errorMessage =
-            errorData?.error || `Vision API failed (${response.status})`;
+          const errorMessage = errorData?.error || `Vision API failed (${response.status})`;
           throw new Error(errorMessage);
         }
 
@@ -51,7 +50,7 @@ export function useImageExplanation() {
 
         setState({ explanation, loading: false, error: null });
         return explanation;
-      } catch (err: any) {
+      } catch (err) {
         const errorMessage = err.message || 'Failed to explain image';
         setState({ explanation: '', loading: false, error: errorMessage });
         throw err;

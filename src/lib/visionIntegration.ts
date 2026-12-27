@@ -118,7 +118,10 @@ export async function discoverLiveVisionModels(
     const response = await fetch('https://openrouter.ai/api/v1/models', {
       headers: {
         Authorization: `Bearer ${apiKey}`,
-        'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://emate.live',
+        'HTTP-Referer':
+          process.env.NEXT_PUBLIC_SITE_URL ||
+          process.env.NEXT_PUBLIC_APP_URL ||
+          'https://emate.live',
         'X-Title': 'e-Mate AI',
       },
       cache: 'no-store',
@@ -164,7 +167,7 @@ export async function discoverLiveVisionModels(
  * Check if a model supports vision/multimodal input.
  */
 export function isVisionModel(modelId: string): boolean {
-  return VISION_MODELS.includes(modelId as any);
+  return VISION_MODELS.some((id) => id === modelId);
 }
 
 /**

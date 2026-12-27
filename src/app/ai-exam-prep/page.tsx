@@ -13,10 +13,7 @@ import {
   Layers,
   Calendar,
   AlertTriangle,
-  ArrowRight,
-  ShieldCheck,
   Target,
-  Clock,
   Zap,
 } from 'lucide-react';
 
@@ -56,9 +53,7 @@ export const metadata: Metadata = {
 };
 
 const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  process.env.NEXT_PUBLIC_APP_URL ||
-  'https://emate.live';
+  process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://emate.live';
 
 const prepPillars = [
   {
@@ -92,7 +87,8 @@ const examCountdownTimeline = [
   {
     period: 'T-Minus 7 Days',
     focus: 'Active Quizzing & Diagnostic Audit',
-    action: 'Run multiple 20-question quizzes to map out high-error topics requiring reinforcement.',
+    action:
+      'Run multiple 20-question quizzes to map out high-error topics requiring reinforcement.',
   },
   {
     period: 'T-Minus 3 Days',
@@ -160,20 +156,21 @@ export default function AIExamPrepPage() {
                 AI exam preparation engineered for real study pressure.
               </h1>
               <p className="mt-5 max-w-2xl text-lg text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                e-Mate AI filters the noise, surfaces high-yield concepts, tests your recall with realistic questions, and eliminates knowledge gaps before test day arrives.
+                e-Mate AI filters the noise, surfaces high-yield concepts, tests your recall with
+                realistic questions, and eliminates knowledge gaps before test day arrives.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button asChild size="lg">
                   <Link href="/">
-                  <Sparkles size={15} />
-                  <span>Start Exam Prep Free</span>
+                    <Sparkles size={15} />
+                    <span>Start Exam Prep Free</span>
                   </Link>
                 </Button>
                 <Button asChild variant="outline" size="lg">
                   <Link href="/ai-study-planner">
-                  <Calendar size={14} />
-                  <span>Study Planner</span>
+                    <Calendar size={14} />
+                    <span>Study Planner</span>
                   </Link>
                 </Button>
               </div>
@@ -211,7 +208,8 @@ export default function AIExamPrepPage() {
               Systematic exam readiness features
             </h2>
             <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-              Designed to optimize revision efficiency in the weeks and days before high-stakes exams.
+              Designed to optimize revision efficiency in the weeks and days before high-stakes
+              exams.
             </p>
           </div>
 
@@ -325,7 +323,9 @@ export default function AIExamPrepPage() {
                 className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5 dark:border-zinc-800 dark:bg-zinc-800/50"
               >
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-white">{f.q}</h3>
-                <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-2 leading-relaxed">{f.a}</p>
+                <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-2 leading-relaxed">
+                  {f.a}
+                </p>
               </div>
             ))}
           </div>
@@ -338,8 +338,8 @@ export default function AIExamPrepPage() {
           </h2>
           <Button asChild size="lg" className="mt-6">
             <Link href="/">
-            <Sparkles size={16} />
-            <span>Launch Exam Prep Workspace</span>
+              <Sparkles size={16} />
+              <span>Launch Exam Prep Workspace</span>
             </Link>
           </Button>
         </section>

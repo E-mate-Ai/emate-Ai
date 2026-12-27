@@ -74,7 +74,8 @@ export async function searchEducationalImages(
 
     const response = await fetch(searchUrl, {
       headers: {
-        'User-Agent': 'e-Mate-AI-Educational-Assistant/1.0 (academic study copilot; contact@emate.live)',
+        'User-Agent':
+          'e-Mate-AI-Educational-Assistant/1.0 (academic study copilot; contact@emate.live)',
         Accept: 'application/json',
       },
       signal: controller.signal,
@@ -111,9 +112,13 @@ export async function searchEducationalImages(
 
           const meta = info.extmetadata || {};
           const artist = cleanHtml(meta.Artist?.value);
-          const license = meta.LicenseShortName?.value || meta.License?.value || 'CC BY-SA / Wikimedia Commons';
-          const description = cleanHtml(meta.ImageDescription?.value) || page.title?.replace(/^File:/i, '') || cleanQ;
-          const sourceUrl = info.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title || '')}`;
+          const license =
+            meta.LicenseShortName?.value || meta.License?.value || 'CC BY-SA / Wikimedia Commons';
+          const description =
+            cleanHtml(meta.ImageDescription?.value) || page.title?.replace(/^File:/i, '') || cleanQ;
+          const sourceUrl =
+            info.descriptionurl ||
+            `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title || '')}`;
 
           results.push({
             url: rawUrl,
@@ -121,14 +126,16 @@ export async function searchEducationalImages(
             sourceName: 'Wikimedia Commons',
             sourceUrl,
             license,
-            attribution: artist ? `By ${artist.slice(0, 80)} (${license})` : `Wikimedia Commons (${license})`,
+            attribution: artist
+              ? `By ${artist.slice(0, 80)} (${license})`
+              : `Wikimedia Commons (${license})`,
             width: info.thumbwidth || 600,
             height: info.thumbheight || 400,
           });
         }
       }
     }
-  } catch (error) {
+  } catch {
     // Non-blocking timeout or error
   }
 
@@ -161,7 +168,8 @@ async function fetchFromWikipediaSummary(query: string): Promise<EducationalImag
 
     const response = await fetch(url, {
       headers: {
-        'User-Agent': 'e-Mate-AI-Educational-Assistant/1.0 (academic study copilot; contact@emate.live)',
+        'User-Agent':
+          'e-Mate-AI-Educational-Assistant/1.0 (academic study copilot; contact@emate.live)',
         Accept: 'application/json',
       },
       signal: controller.signal,
@@ -177,7 +185,9 @@ async function fetchFromWikipediaSummary(query: string): Promise<EducationalImag
         url: imageInfo.source,
         alt: data.title || query,
         sourceName: 'Wikipedia',
-        sourceUrl: data.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${encodeURIComponent(data.title)}`,
+        sourceUrl:
+          data.content_urls?.desktop?.page ||
+          `https://en.wikipedia.org/wiki/${encodeURIComponent(data.title)}`,
         license: 'CC BY-SA 4.0 / Public Domain',
         attribution: `Wikipedia contributors (${data.title})`,
         width: imageInfo.width,

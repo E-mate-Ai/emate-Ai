@@ -1,9 +1,15 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import ChatMainArea from './ChatMainArea';
-import { getChatHistory, getChatTranscript, getChatTranscriptWithFallback, saveChatSession, saveChatTranscript, type ChatMessage } from '@/lib/chatHistory';
+import {
+  getChatHistory,
+  getChatTranscriptWithFallback,
+  saveChatSession,
+  saveChatTranscript,
+  type ChatMessage,
+} from '@/lib/chatHistory';
 import {
   Sparkles,
   BookOpen,
@@ -14,8 +20,6 @@ import {
   ChevronLeft,
   X,
 } from 'lucide-react';
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import { ALL_FREE_MODELS } from '@/lib/modelConfig';
 
 export type StudyMode = 'deep-dive' | 'sprint';
@@ -49,7 +53,7 @@ export interface SelectedContext {
 
 export default function AITopperChatScreen() {
   const searchParams = useSearchParams();
-  const router = useRouter();
+  useRouter();
   const [mode, setMode] = useState<StudyMode>('sprint');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   // Refs so event-handler closures always see the latest values without
@@ -67,9 +71,15 @@ export default function AITopperChatScreen() {
   const [sessionId, setSessionId] = useState('chat-new');
 
   // Keep refs in sync with state so event-handler closures always see fresh values
-  useEffect(() => { messagesRef.current = messages; }, [messages]);
-  useEffect(() => { contextRef.current = selectedContext; }, [selectedContext]);
-  useEffect(() => { sessionIdRef.current = sessionId; }, [sessionId]);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+  useEffect(() => {
+    contextRef.current = selectedContext;
+  }, [selectedContext]);
+  useEffect(() => {
+    sessionIdRef.current = sessionId;
+  }, [sessionId]);
 
   useEffect(() => {
     const savedModel = localStorage.getItem('nk-selected-model');
@@ -92,7 +102,6 @@ export default function AITopperChatScreen() {
   // NOTE: Global cloud hydration is handled by AuthListener.tsx.
   // It listens for SIGNED_IN events and merges remote data into the local cache.
 
-
   // Safety net: if arrived with OAuth ?code= directly on /ai-topper-chat, forward to /auth/callback
   // to exchange it for persistent session cookies
   useEffect(() => {
@@ -108,12 +117,17 @@ export default function AITopperChatScreen() {
     const urlChatId = searchParams.get('chatId');
     if (!urlChatId) return;
 
+    // The first send promotes the current session into the URL. Its in-memory
+    // stream may already be ahead of the user-only transcript in storage.
+    if (urlChatId === sessionIdRef.current && messagesRef.current.length) return;
+    let cancelled = false;
     setSessionId(urlChatId);
 
     async function loadSessionAndTranscript() {
       try {
         // Load transcript — tries local cache first, then falls back to Supabase
         const transcript = await getChatTranscriptWithFallback(urlChatId);
+        if (cancelled) return;
         if (transcript.length > 0) {
           setMessages(normalizeMessageIds(transcript));
         }
@@ -127,6 +141,7 @@ export default function AITopperChatScreen() {
           chatItem = remoteSessions.find((c) => c.id === urlChatId);
         }
 
+        if (cancelled) return;
         if (chatItem) {
           if (chatItem.mode) setMode(chatItem.mode);
           if (chatItem.subject && chatItem.unit) {
@@ -140,7 +155,10 @@ export default function AITopperChatScreen() {
       }
     }
 
-    loadSessionAndTranscript();
+    void loadSessionAndTranscript();
+    return () => {
+      cancelled = true;
+    };
   }, [searchParams]);
 
   // Onboarding Guide State
@@ -165,10 +183,10 @@ export default function AITopperChatScreen() {
   useEffect(() => {
     const syncContext = () => {
       const newSubject = localStorage.getItem('nk-subject') || '';
-      const newUnit   = localStorage.getItem('nk-unit')    || '';
+      const newUnit = localStorage.getItem('nk-unit') || '';
 
       const prevSubject = contextRef.current.subject;
-      const prevUnit    = contextRef.current.unit;
+      const prevUnit = contextRef.current.unit;
       const currentMsgs = messagesRef.current;
 
       // Notebook switched while a chat is in progress → save & reset
@@ -394,7 +412,7 @@ export default function AITopperChatScreen() {
                 theme === 'dark'
                   ? '1px solid rgba(138,162,255,0.18)'
                   : '1px solid rgba(31,81,255,0.16)',
-              fontFamily: "'Inter', sans-serif",
+              fontFamily: 'var(--font-inter), sans-serif',
             }}
             onClick={(e) => e.stopPropagation()}
             data-testid="onboarding-modal"

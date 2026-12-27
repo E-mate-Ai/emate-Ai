@@ -135,20 +135,14 @@ export default function ChatSearchModal({ open, onClose, onSelect }: ChatSearchM
     // Merge local + remote sessions, de-duplicated by id
     const localChats = getChatHistory();
     const localIds = new Set(localChats.map((c) => c.id));
-    const allChats = [
-      ...localChats,
-      ...remoteHistory.filter((c) => !localIds.has(c.id)),
-    ];
+    const allChats = [...localChats, ...remoteHistory.filter((c) => !localIds.has(c.id))];
 
     const out: SearchResult[] = [];
     for (const chat of allChats) {
       const transcript = getChatTranscript(chat.id);
-      
+
       // Count total attachments across all messages in this chat
-      const totalAttachments = transcript.reduce(
-        (sum, m) => sum + (m.attachments?.length || 0),
-        0
-      );
+      const totalAttachments = transcript.reduce((sum, m) => sum + (m.attachments?.length || 0), 0);
 
       // Title / subject / unit metadata matches.
       const titleMatch = indexOfCase(chat.title, q) >= 0;
@@ -217,9 +211,7 @@ export default function ChatSearchModal({ open, onClose, onSelect }: ChatSearchM
   const select = async (res: SearchResult) => {
     // Use fallback loader: tries local cache, then fetches from Supabase
     const transcript =
-      res.transcript.length > 0
-        ? res.transcript
-        : await getChatTranscriptWithFallback(res.chat.id);
+      res.transcript.length > 0 ? res.transcript : await getChatTranscriptWithFallback(res.chat.id);
     onSelect(res.chat, transcript);
   };
 
@@ -254,7 +246,7 @@ export default function ChatSearchModal({ open, onClose, onSelect }: ChatSearchM
         style={{
           background: dark ? '#131316' : '#ffffff',
           border: dark ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(0,0,0,0.08)',
-          fontFamily: "'Inter', sans-serif",
+          fontFamily: 'var(--font-inter), sans-serif',
           boxShadow: '0 24px 64px rgba(0,0,0,0.35)',
         }}
         onKeyDown={onKeyDown}
@@ -312,7 +304,10 @@ export default function ChatSearchModal({ open, onClose, onSelect }: ChatSearchM
               <div className="w-10 h-10 rounded-xl bg-brand/10 border border-brand/20 text-brand flex items-center justify-center mb-2.5 shadow-glow-subtle">
                 <FileText size={18} strokeWidth={1.75} />
               </div>
-              <p className="text-sm font-semibold font-display" style={{ color: dark ? '#f8fafc' : '#0f172a' }}>
+              <p
+                className="text-sm font-semibold font-display"
+                style={{ color: dark ? '#f8fafc' : '#0f172a' }}
+              >
                 No chats matching “{query}”
               </p>
               <p className="text-xs mt-1" style={{ color: dark ? '#94a3b8' : '#64748b' }}>
@@ -345,11 +340,7 @@ export default function ChatSearchModal({ open, onClose, onSelect }: ChatSearchM
                       className="shrink-0 h-9 w-9 rounded-xl flex items-center justify-center"
                       style={{
                         background: dark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)',
-                        color: isFile
-                          ? '#10b981'
-                          : dark
-                            ? '#8aa2ff'
-                            : '#1f51ff',
+                        color: isFile ? '#10b981' : dark ? '#8aa2ff' : '#1f51ff',
                       }}
                     >
                       {isFile ? (

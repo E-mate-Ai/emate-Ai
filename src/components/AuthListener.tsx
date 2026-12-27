@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import { useEffect } from "react";
-import { createClient } from "@/lib/supabase/client";
-import { mergeRemoteHistory, clearChatHistory } from "@/lib/chatHistory";
-import { mergeRemoteNotebooks, mergeRemoteSubjects } from "@/lib/notebook";
+import { useEffect } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { mergeRemoteHistory, clearChatHistory } from '@/lib/chatHistory';
+import { mergeRemoteNotebooks, mergeRemoteSubjects } from '@/lib/notebook';
 
 /**
  * AuthListener — global component that reacts to Supabase auth events.
@@ -25,7 +25,7 @@ export function AuthListener() {
     // 1. Sync active session on initial page open
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
-        console.log("[AuthListener] Active session restored for:", session.user.email);
+        console.info('[AuthListener] Active session restored');
         // Hydrate data from the cloud on initial load
         hydrateFromCloud();
       }
@@ -34,26 +34,28 @@ export function AuthListener() {
     // 2. Listen for auth state changes (login, logout, token refresh)
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-        console.log("[AuthListener] Session active:", session?.user?.email);
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        console.info('[AuthListener] Session active');
         hydrateFromCloud();
       }
 
-      if (event === "SIGNED_OUT") {
-        console.log("[AuthListener] User signed out — clearing local caches.");
+      if (event === 'SIGNED_OUT') {
+        console.info('[AuthListener] User signed out — clearing local caches.');
         clearChatHistory();
         // Clear notebook and subject caches
-        if (typeof window !== "undefined") {
+        if (typeof window !== 'undefined') {
           try {
             Object.keys(localStorage).forEach((key) => {
-              if (key.startsWith("nk-notebook-") || key === "nk-custom-subjects") {
+              if (key.startsWith('nk-notebook-') || key === 'nk-custom-subjects') {
                 localStorage.removeItem(key);
               }
             });
-          } catch {}
-          window.dispatchEvent(new Event("nk-subjects-changed"));
-          window.dispatchEvent(new CustomEvent("nk-notebook-change", { detail: { bulk: true } }));
+          } catch {
+            /* Optional operation, continue on failure. */
+          }
+          window.dispatchEvent(new Event('nk-subjects-changed'));
+          window.dispatchEvent(new CustomEvent('nk-notebook-change', { detail: { bulk: true } }));
         }
       }
     });
@@ -71,8 +73,8 @@ export function AuthListener() {
 async function hydrateFromCloud() {
   try {
     const [historyRes, notebooksRes] = await Promise.all([
-      fetch("/api/user/history", { credentials: "include" }),
-      fetch("/api/user/notebooks", { credentials: "include" }),
+      fetch('/api/user/history', { credentials: 'include' }),
+      fetch('/api/user/notebooks', { credentials: 'include' }),
     ]);
 
     // Hydrate chat sessions
@@ -82,7 +84,7 @@ async function hydrateFromCloud() {
         mergeRemoteHistory(sessions);
       }
     } else {
-      console.warn("[AuthListener] Failed to fetch chat history:", historyRes.status);
+      console.warn('[AuthListener] Failed to fetch chat history:', historyRes.status);
     }
 
     // Hydrate notebooks and subjects
@@ -97,11 +99,11 @@ async function hydrateFromCloud() {
         mergeRemoteNotebooks(notebooks);
       }
     } else {
-      console.warn("[AuthListener] Failed to fetch notebooks:", notebooksRes.status);
+      console.warn('[AuthListener] Failed to fetch notebooks:', notebooksRes.status);
     }
 
-    console.log("[AuthListener] Cloud hydration complete.");
+    console.info('[AuthListener] Cloud hydration complete.');
   } catch (err) {
-    console.error("[AuthListener] Error hydrating data from cloud:", err);
+    console.error('[AuthListener] Error hydrating data from cloud:', err);
   }
 }

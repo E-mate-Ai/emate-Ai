@@ -23,11 +23,54 @@ export interface RerankOptions {
 }
 
 const STOP_WORDS = new Set([
-  'a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
-  'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by', 'from', 'up', 'about',
-  'into', 'over', 'after', 'what', 'how', 'why', 'when', 'where', 'who',
-  'which', 'that', 'this', 'these', 'those', 'and', 'or', 'not', 'can',
-  'could', 'should', 'would', 'do', 'does', 'did', 'explain', 'tell', 'me',
+  'a',
+  'an',
+  'the',
+  'is',
+  'are',
+  'was',
+  'were',
+  'be',
+  'been',
+  'being',
+  'in',
+  'on',
+  'at',
+  'to',
+  'for',
+  'of',
+  'with',
+  'by',
+  'from',
+  'up',
+  'about',
+  'into',
+  'over',
+  'after',
+  'what',
+  'how',
+  'why',
+  'when',
+  'where',
+  'who',
+  'which',
+  'that',
+  'this',
+  'these',
+  'those',
+  'and',
+  'or',
+  'not',
+  'can',
+  'could',
+  'should',
+  'would',
+  'do',
+  'does',
+  'did',
+  'explain',
+  'tell',
+  'me',
 ]);
 
 /**
@@ -102,7 +145,7 @@ export function rerankChunks(
 
   const {
     finalK = 5,
-    vectorWeight = 0.60,
+    vectorWeight = 0.6,
     lexicalWeight = 0.25,
     headingWeight = 0.15,
   } = options || {};
@@ -110,13 +153,13 @@ export function rerankChunks(
   const scoredCandidates = candidates.map((chunk) => {
     const vectorScore = chunk.relevanceScore ?? 0.5;
     const lexicalScore = computeLexicalScore(query, chunk.text);
-    const heading = (chunk.metadata as any)?.heading || chunk.pageOrSection;
-    const headingScore = computeHeadingScore(query, heading);
+    const heading =
+      (typeof chunk.metadata?.heading === 'string' && chunk.metadata.heading) ||
+      chunk.pageOrSection;
+    const headingScore = computeHeadingScore(query, String(heading ?? ''));
 
     const combinedScore =
-      vectorWeight * vectorScore +
-      lexicalWeight * lexicalScore +
-      headingWeight * headingScore;
+      vectorWeight * vectorScore + lexicalWeight * lexicalScore + headingWeight * headingScore;
 
     return {
       ...chunk,

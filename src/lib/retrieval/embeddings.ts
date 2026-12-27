@@ -22,10 +22,7 @@ export interface BatchEmbeddingResult {
 /**
  * Generates a 768-dimensional embedding vector for a single text string.
  */
-export async function generateEmbedding(
-  text: string,
-  customApiKey?: string
-): Promise<number[]> {
+export async function generateEmbedding(text: string, customApiKey?: string): Promise<number[]> {
   const result = await generateEmbeddings([text], customApiKey);
   return result.embeddings[0];
 }
@@ -56,7 +53,7 @@ export async function generateEmbeddings(
         provider: 'gemini',
         dimensions: 768,
       };
-    } catch (err: any) {
+    } catch (err) {
       console.warn(
         `[Embeddings] Gemini API failed (${err?.message || 'network error'}). Activating local fallback embedding.`
       );
@@ -79,10 +76,7 @@ export async function generateEmbeddings(
 /**
  * Executes batch embedding calls to Google Gemini API in chunks of up to 50 items.
  */
-async function fetchGeminiBatchEmbeddings(
-  texts: string[],
-  apiKey: string
-): Promise<number[][]> {
+async function fetchGeminiBatchEmbeddings(texts: string[], apiKey: string): Promise<number[][]> {
   const BATCH_SIZE = 50;
   const allEmbeddings: number[][] = [];
 
@@ -114,7 +108,7 @@ async function fetchGeminiBatchEmbeddings(
     }
 
     const data = await response.json();
-    const batchResult: number[][] = (data?.embeddings || []).map((e: any) => e.values);
+    const batchResult: number[][] = (data?.embeddings || []).map((e) => e.values);
 
     if (batchResult.length !== batchTexts.length) {
       throw new Error(
@@ -161,10 +155,7 @@ async function fetchWithRetry(
  * Deterministic local feature projection embedding (768-dim normalized vector).
  * Preserves semantic keyword overlap and cosine similarity when external APIs are offline.
  */
-export function generateLocalDeterministicEmbedding(
-  text: string,
-  dimensions = 768
-): number[] {
+export function generateLocalDeterministicEmbedding(text: string, dimensions = 768): number[] {
   const vector = new Array(dimensions).fill(0);
   const normalizedText = text.toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
   const tokens = normalizedText.split(/\s+/).filter(Boolean);

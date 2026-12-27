@@ -42,8 +42,13 @@ export default function ContactForm() {
           role="alert"
           className="mb-6 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800/50 dark:bg-emerald-950/40"
         >
-          <CheckCircle2 className="mt-0.5 flex-shrink-0 text-emerald-600 dark:text-emerald-400" size={18} />
-          <p className="text-sm font-medium text-emerald-800 dark:text-emerald-300">{state.message}</p>
+          <CheckCircle2
+            className="mt-0.5 flex-shrink-0 text-emerald-600 dark:text-emerald-400"
+            size={18}
+          />
+          <p className="text-sm font-medium text-emerald-800 dark:text-emerald-300">
+            {state.message}
+          </p>
         </div>
       )}
 
@@ -65,8 +70,14 @@ export default function ContactForm() {
         <div className="grid gap-5 sm:grid-cols-2">
           {/* Name */}
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="contact-name" className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-              Full Name <span className="text-red-500" aria-hidden="true">*</span>
+            <label
+              htmlFor="contact-name"
+              className="text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+            >
+              Full Name{' '}
+              <span className="text-red-500" aria-hidden="true">
+                *
+              </span>
             </label>
             <input
               id="contact-name"
@@ -88,8 +99,14 @@ export default function ContactForm() {
 
           {/* Email */}
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="contact-email" className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-              Email Address <span className="text-red-500" aria-hidden="true">*</span>
+            <label
+              htmlFor="contact-email"
+              className="text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+            >
+              Email Address{' '}
+              <span className="text-red-500" aria-hidden="true">
+                *
+              </span>
             </label>
             <input
               id="contact-email"
@@ -111,8 +128,14 @@ export default function ContactForm() {
 
           {/* Subject */}
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <label htmlFor="contact-subject" className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-              Subject <span className="text-red-500" aria-hidden="true">*</span>
+            <label
+              htmlFor="contact-subject"
+              className="text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+            >
+              Subject{' '}
+              <span className="text-red-500" aria-hidden="true">
+                *
+              </span>
             </label>
             <select
               id="contact-subject"
@@ -126,7 +149,9 @@ export default function ContactForm() {
             >
               <option value="">Select a subject…</option>
               {subjects.map((s) => (
-                <option key={s} value={s}>{s}</option>
+                <option key={s} value={s}>
+                  {s}
+                </option>
               ))}
             </select>
             {state.errors?.subject && (
@@ -136,8 +161,14 @@ export default function ContactForm() {
 
           {/* Message */}
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <label htmlFor="contact-message" className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-              Message <span className="text-red-500" aria-hidden="true">*</span>
+            <label
+              htmlFor="contact-message"
+              className="text-xs font-semibold text-zinc-700 dark:text-zinc-300"
+            >
+              Message{' '}
+              <span className="text-red-500" aria-hidden="true">
+                *
+              </span>
             </label>
             <textarea
               id="contact-message"

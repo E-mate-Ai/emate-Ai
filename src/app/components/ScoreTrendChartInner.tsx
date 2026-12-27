@@ -52,7 +52,9 @@ export default function ScoreTrendChartInner() {
             style={{ background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.2)' }}
           >
             <TrendingUp size={12} className="text-success" />
-            <span className="text-xs font-semibold text-success">+{SCORE_DATA[SCORE_DATA.length - 1].score - SCORE_DATA[0].score}pts</span>
+            <span className="text-xs font-semibold text-success">
+              +{SCORE_DATA[SCORE_DATA.length - 1].score - SCORE_DATA[0].score}pts
+            </span>
           </div>
         )}
       </div>
@@ -62,8 +64,12 @@ export default function ScoreTrendChartInner() {
           <div className="w-10 h-10 rounded-xl bg-card-hover text-text-muted flex items-center justify-center mb-2">
             <TrendingUp size={18} strokeWidth={1.75} />
           </div>
-          <p className="text-xs font-semibold font-display text-text-primary">No quiz trend data yet</p>
-          <p className="text-[11px] text-text-muted mt-0.5">Complete quizzes across your subjects to map your mastery trajectory over time.</p>
+          <p className="text-xs font-semibold font-display text-text-primary">
+            No quiz trend data yet
+          </p>
+          <p className="text-[11px] text-text-muted mt-0.5">
+            Complete quizzes across your subjects to map your mastery trajectory over time.
+          </p>
         </div>
       ) : (
         <ResponsiveContainer width="100%" height={200}>

@@ -177,7 +177,10 @@ export const PRESENTATION_THEMES: Record<PresentationThemeStyle, PresentationThe
   },
 };
 
-export function detectPresentationTheme(text: string, preferredThemeId?: string): PresentationTheme {
+export function detectPresentationTheme(
+  text: string,
+  preferredThemeId?: string
+): PresentationTheme {
   // 1. Explicit user selection or override
   if (preferredThemeId && preferredThemeId in PRESENTATION_THEMES) {
     return PRESENTATION_THEMES[preferredThemeId as PresentationThemeStyle];
@@ -192,37 +195,43 @@ export function detectPresentationTheme(text: string, preferredThemeId?: string)
   const clean = text.toLowerCase();
 
   // 3. AI, Tech, Computer Science (Obsidian Cyan)
-  const aiRegex = /\b(ai|artificial intelligence|machine learning|deep learning|neural|nlp|llm|language model|data science|algorithm|python|cyber|cybersecurity|software|hardware|computer|cloud|network|robot|robotics|quantum|adversarial|cryptograph|blockchain|code|coding|devops|fullstack|frontend|backend|tech|technical|transformer|gpt|rag|agentic)\b/i;
+  const aiRegex =
+    /\b(ai|artificial intelligence|machine learning|deep learning|neural|nlp|llm|language model|data science|algorithm|python|cyber|cybersecurity|software|hardware|computer|cloud|network|robot|robotics|quantum|adversarial|cryptograph|blockchain|code|coding|devops|fullstack|frontend|backend|tech|technical|transformer|gpt|rag|agentic)\b/i;
   if (aiRegex.test(clean)) {
     return PRESENTATION_THEMES['ai-tech'];
   }
 
   // 4. Finance, Banking, Economics, Sustainability (Emerald Mint)
-  const financeRegex = /\b(bank|banking|financ\w*|monetary|investment|economy|economic\w*|fiscal|capital|stock|stocks|portfolio|trading|green|sustainable|sustainability|climate|renewable\w*|clean energy|esg|fund|fintech|accounting|audit|wealth)\b/i;
+  const financeRegex =
+    /\b(bank|banking|financ\w*|monetary|investment|economy|economic\w*|fiscal|capital|stock|stocks|portfolio|trading|green|sustainable|sustainability|climate|renewable\w*|clean energy|esg|fund|fintech|accounting|audit|wealth)\b/i;
   if (financeRegex.test(clean)) {
     return PRESENTATION_THEMES['finance-business'];
   }
 
   // 5. Medical, Health, Biology (Ocean Teal)
-  const medicalRegex = /\b(health|medicine|medical|clinic\w*|biolog\w*|pharma\w*|doctor|patient|psychol\w*|genom\w*|disease\w*|hospital|therapy|vaccin\w*|biotech\w*|cancer|anatom\w*|physiol\w*|nutrition|healthcare|pathology)\b/i;
+  const medicalRegex =
+    /\b(health|medicine|medical|clinic\w*|biolog\w*|pharma\w*|doctor|patient|psychol\w*|genom\w*|disease\w*|hospital|therapy|vaccin\w*|biotech\w*|cancer|anatom\w*|physiol\w*|nutrition|healthcare|pathology)\b/i;
   if (medicalRegex.test(clean)) {
     return PRESENTATION_THEMES['medical-health'];
   }
 
   // 6. Creative, Marketing, Design, Arts (Royal Plum)
-  const creativeRegex = /\b(marketing|brand\w*|design\w*|creative|media|advertising|art|arts|music|fashion|content creation|social media|storytelling|video production|graphic\w*|cinemat\w*|film|copywriting)\b/i;
+  const creativeRegex =
+    /\b(marketing|brand\w*|design\w*|creative|media|advertising|art|arts|music|fashion|content creation|social media|storytelling|video production|graphic\w*|cinemat\w*|film|copywriting)\b/i;
   if (creativeRegex.test(clean)) {
     return PRESENTATION_THEMES['creative-marketing'];
   }
 
   // 7. Humanities, History, Law, Philosophy (Terracotta Amber)
-  const humanitiesRegex = /\b(history|histor\w*|law|legal|philosophy|philosoph\w*|literature|literary|politic\w*|justice|education|sociology|sociol\w*|culture|cultural|ethics|ethical|governance|policy|humanities|anthropology)\b/i;
+  const humanitiesRegex =
+    /\b(history|histor\w*|law|legal|philosophy|philosoph\w*|literature|literary|politic\w*|justice|education|sociology|sociol\w*|culture|cultural|ethics|ethical|governance|policy|humanities|anthropology)\b/i;
   if (humanitiesRegex.test(clean)) {
     return PRESENTATION_THEMES['crimson-amber'];
   }
 
   // 8. Executive General Strategy / Corporate Advisory (Midnight Cobalt)
-  const execRegex = /\b(strategy|strategic|executive|leadership|management|corporate|consulting|operations|transformation|roadmap|business model|enterprise|advisory)\b/i;
+  const execRegex =
+    /\b(strategy|strategic|executive|leadership|management|corporate|consulting|operations|transformation|roadmap|business model|enterprise|advisory)\b/i;
   if (execRegex.test(clean)) {
     return PRESENTATION_THEMES['executive-general'];
   }
@@ -281,7 +290,7 @@ export function parsePresentationMarkdown(markdown: string): RawPresentationSlid
       const match = matches[i];
       const rawName = match[1].replace(/---$/, '').trim();
       const startIndex = match.index + match[0].length;
-      const endIndex = (i + 1 < matches.length) ? matches[i + 1].index : markdown.length;
+      const endIndex = i + 1 < matches.length ? matches[i + 1].index : markdown.length;
       const content = markdown.slice(startIndex, endIndex).trim();
       const isTitle = i === 0 || /title|cover/i.test(rawName);
       slides.push({
@@ -322,7 +331,10 @@ export interface CoverOptions {
 /**
  * Extracts the 1st slide metadata from the generated markdown presentation.
  */
-export function extractPresentationCoverData(markdown: string, fallbackTitle?: string): PresentationCoverData {
+export function extractPresentationCoverData(
+  markdown: string,
+  fallbackTitle?: string
+): PresentationCoverData {
   let title = (fallbackTitle || '').trim();
   let subtitle = '';
   let speakerNotes: string | undefined = undefined;
@@ -332,13 +344,20 @@ export function extractPresentationCoverData(markdown: string, fallbackTitle?: s
   const firstSlideContent = titleSlide ? titleSlide.content : markdown.slice(0, 1000).trim();
 
   if (firstSlideContent) {
-    const lines = firstSlideContent.split('\n').map((l) => l.trim()).filter(Boolean);
+    const lines = firstSlideContent
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
 
     // 1. Slide heading (# or ##)
     const headingLine = lines.find((l) => /^#{1,3}\s+/.test(l));
     if (headingLine) {
       const parsedHeading = headingLine.replace(/^#{1,3}\s+/, '').trim();
-      if (parsedHeading && !/^title\s*slide$/i.test(parsedHeading) && !/^cover$/i.test(parsedHeading)) {
+      if (
+        parsedHeading &&
+        !/^title\s*slide$/i.test(parsedHeading) &&
+        !/^cover$/i.test(parsedHeading)
+      ) {
         title = parsedHeading;
       }
     }
@@ -346,17 +365,28 @@ export function extractPresentationCoverData(markdown: string, fallbackTitle?: s
     // 2. Speaker notes
     const notesLine = lines.find((l) => /\[?Speaker notes:?/i.test(l));
     if (notesLine) {
-      speakerNotes = notesLine.replace(/\[?Speaker notes:?\s*/i, '').replace(/\]$/, '').trim();
+      speakerNotes = notesLine
+        .replace(/\[?Speaker notes:?\s*/i, '')
+        .replace(/\]$/, '')
+        .trim();
     }
 
     // 3. Subtitle / tagline
-    const nonHeadingLines = lines.filter((l) => !/^#{1,3}\s+/.test(l) && !/Speaker notes:/i.test(l) && !/^\*\*Pillars:/i.test(l));
+    const nonHeadingLines = lines.filter(
+      (l) => !/^#{1,3}\s+/.test(l) && !/Speaker notes:/i.test(l) && !/^\*\*Pillars:/i.test(l)
+    );
     if (nonHeadingLines.length > 0) {
       const boldCandidate = nonHeadingLines.find((l) => /^\*\*(.*?)\*\*/.test(l));
       if (boldCandidate) {
-        subtitle = boldCandidate.replace(/^\*\*(.*?)\*\*\s*[:-]?\s*/, '$1 — ').replace(/\*\*/g, '').trim();
+        subtitle = boldCandidate
+          .replace(/^\*\*(.*?)\*\*\s*[:-]?\s*/, '$1 — ')
+          .replace(/\*\*/g, '')
+          .trim();
       } else {
-        const firstCleanLine = nonHeadingLines[0].replace(/^[-*•]\s+/, '').replace(/\*\*/g, '').trim();
+        const firstCleanLine = nonHeadingLines[0]
+          .replace(/^[-*•]\s+/, '')
+          .replace(/\*\*/g, '')
+          .trim();
         if (firstCleanLine && firstCleanLine.length > 4) {
           subtitle = firstCleanLine;
         }
@@ -398,13 +428,20 @@ export function extractPresentationPillars(markdown: string): string[] {
   if (pillarMatch && pillarMatch[1]) {
     const list = pillarMatch[1]
       .split(/[|,]/)
-      .map((p) => p.replace(/\*\*/g, '').replace(/^[-*•]\s+/, '').trim())
+      .map((p) =>
+        p
+          .replace(/\*\*/g, '')
+          .replace(/^[-*•]\s+/, '')
+          .trim()
+      )
       .filter((p) => p.length >= 2 && p.length <= 32);
     if (list.length >= 3) return list.slice(0, 4);
   }
 
   // 2. Look for Agenda slide items
-  const agendaMatch = markdown.match(/---SLIDE:\s*(?:Agenda|Roadmap)[^-\n]*---\s*([\s\S]*?)(?=---SLIDE:|$)/i);
+  const agendaMatch = markdown.match(
+    /---SLIDE:\s*(?:Agenda|Roadmap)[^-\n]*---\s*([\s\S]*?)(?=---SLIDE:|$)/i
+  );
   if (agendaMatch && agendaMatch[1]) {
     const boldLines = agendaMatch[1].match(/\*\*([A-Za-z0-9\s]{3,24})\*\*/g);
     if (boldLines) {
@@ -448,22 +485,36 @@ export function createPresentationCoverSvg(
   markdownOrSubtitle?: string,
   options?: CoverOptions
 ): string {
-  const isFullMarkdown = typeof markdownOrSubtitle === 'string' && (markdownOrSubtitle.includes('---SLIDE:') || markdownOrSubtitle.includes('#'));
+  const isFullMarkdown =
+    typeof markdownOrSubtitle === 'string' &&
+    (markdownOrSubtitle.includes('---SLIDE:') || markdownOrSubtitle.includes('#'));
   const coverData = isFullMarkdown
     ? extractPresentationCoverData(markdownOrSubtitle, title)
     : {
         title: title || 'Presentation',
-        subtitle: (markdownOrSubtitle && !markdownOrSubtitle.includes('---SLIDE:')) ? markdownOrSubtitle : 'Comprehensive Overview, Strategic Insights & Roadmap',
+        subtitle:
+          markdownOrSubtitle && !markdownOrSubtitle.includes('---SLIDE:')
+            ? markdownOrSubtitle
+            : 'Comprehensive Overview, Strategic Insights & Roadmap',
         kicker: 'TITLE SLIDE',
         category: 'presentation',
       };
 
   const finalTitle = (coverData.title || title || 'Presentation').trim();
-  const subtitle = (coverData.subtitle || 'Comprehensive Overview, Strategic Insights & Roadmap').trim();
-  const slideCount = options?.slideCount || (isFullMarkdown ? getPresentationSlideCount(markdownOrSubtitle) : 8);
+  const subtitle = (
+    coverData.subtitle || 'Comprehensive Overview, Strategic Insights & Roadmap'
+  ).trim();
+  const slideCount =
+    options?.slideCount || (isFullMarkdown ? getPresentationSlideCount(markdownOrSubtitle) : 8);
 
   // Dynamic theme detection based on content
-  const fullText = (title + ' ' + subtitle + ' ' + (typeof markdownOrSubtitle === 'string' ? markdownOrSubtitle.slice(0, 500) : '')).toLowerCase();
+  const fullText = (
+    title +
+    ' ' +
+    subtitle +
+    ' ' +
+    (typeof markdownOrSubtitle === 'string' ? markdownOrSubtitle.slice(0, 500) : '')
+  ).toLowerCase();
   const theme = detectPresentationTheme(fullText);
   const kicker = theme.domainKicker;
 
@@ -517,7 +568,9 @@ export function createPresentationCoverSvg(
   const lineSpacing = fontSize * 1.25;
 
   const titleSvgMarkup = titleLines
-    .map((line, idx) => `<tspan x="70" y="${startY + idx * lineSpacing}">${escapeXml(line)}</tspan>`)
+    .map(
+      (line, idx) => `<tspan x="70" y="${startY + idx * lineSpacing}">${escapeXml(line)}</tspan>`
+    )
     .join('');
 
   const subStartY = startY + titleLines.length * lineSpacing + 28;
@@ -527,16 +580,19 @@ export function createPresentationCoverSvg(
     .join('');
 
   // Extract 4 feature pills
-  const extractedPills = isFullMarkdown ? extractPresentationPillars(markdownOrSubtitle as string) : [];
-  const defaultPills = theme.id === 'ai-tech'
-    ? ['Core Concepts', 'Architectures', 'Model Training', 'Evaluation']
-    : theme.id === 'finance-business'
-    ? ['Financial Stability', 'Central Banking', 'Monetary Policy', 'Systemic Risk']
-    : theme.id === 'medical-health'
-    ? ['Clinical Evidence', 'Pathophysiology', 'Diagnostics', 'Therapeutics']
-    : theme.id === 'creative-marketing'
-    ? ['Brand Identity', 'Audience Growth', 'Visual Design', 'Campaign Strategy']
-    : ['Strategic Focus', 'Core Pillars', 'Architecture', 'Roadmap'];
+  const extractedPills = isFullMarkdown
+    ? extractPresentationPillars(markdownOrSubtitle as string)
+    : [];
+  const defaultPills =
+    theme.id === 'ai-tech'
+      ? ['Core Concepts', 'Architectures', 'Model Training', 'Evaluation']
+      : theme.id === 'finance-business'
+        ? ['Financial Stability', 'Central Banking', 'Monetary Policy', 'Systemic Risk']
+        : theme.id === 'medical-health'
+          ? ['Clinical Evidence', 'Pathophysiology', 'Diagnostics', 'Therapeutics']
+          : theme.id === 'creative-marketing'
+            ? ['Brand Identity', 'Audience Growth', 'Visual Design', 'Campaign Strategy']
+            : ['Strategic Focus', 'Core Pillars', 'Architecture', 'Roadmap'];
   const finalPills = extractedPills.length >= 3 ? extractedPills.slice(0, 4) : defaultPills;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675">
@@ -613,8 +669,14 @@ export interface DocumentCoverData {
 /**
  * Extracts key metadata and outline from document markdown for the cover preview.
  */
-export function extractDocumentCoverData(markdown: string, fallbackTitle?: string): DocumentCoverData {
-  const lines = (markdown || '').split('\n').map((l) => l.trim()).filter(Boolean);
+export function extractDocumentCoverData(
+  markdown: string,
+  fallbackTitle?: string
+): DocumentCoverData {
+  const lines = (markdown || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
   let title = (fallbackTitle || '').trim();
   let subtitle = '';
   const sections: string[] = [];
@@ -623,15 +685,26 @@ export function extractDocumentCoverData(markdown: string, fallbackTitle?: strin
     if (!title && /^#\s+/.test(line)) {
       title = line.replace(/^#\s+/, '').trim();
     } else if (/^##\s+/.test(line) && sections.length < 3) {
-      const sec = line.replace(/^##\s+/, '').replace(/^\d+[\.\)]\s*/, '').trim();
+      const sec = line
+        .replace(/^##\s+/, '')
+        .replace(/^\d+[.)]\s*/, '')
+        .trim();
       if (sec && !sections.includes(sec)) sections.push(sec);
-    } else if (!subtitle && !line.startsWith('#') && !line.startsWith('-') && !line.startsWith('|') && line.length > 20) {
+    } else if (
+      !subtitle &&
+      !line.startsWith('#') &&
+      !line.startsWith('-') &&
+      !line.startsWith('|') &&
+      line.length > 20
+    ) {
       subtitle = line.replace(/[*_`]/g, '').trim();
     }
   }
 
   if (!title) title = fallbackTitle || 'Executive Document';
-  if (!subtitle) subtitle = 'Comprehensive architectural breakdown, strategic analysis, and technical implementation specifications.';
+  if (!subtitle)
+    subtitle =
+      'Comprehensive architectural breakdown, strategic analysis, and technical implementation specifications.';
 
   const words = (markdown || '').split(/\s+/).filter(Boolean).length;
   const wordCount = words || 650;
@@ -654,19 +727,26 @@ export function createDocumentCoverSvg(
   markdownOrSubtitle?: string,
   options?: { wordCount?: number; estimatedPages?: number }
 ): string {
-  const isFullMarkdown = typeof markdownOrSubtitle === 'string' && (markdownOrSubtitle.includes('#') || markdownOrSubtitle.includes('\n'));
+  const isFullMarkdown =
+    typeof markdownOrSubtitle === 'string' &&
+    (markdownOrSubtitle.includes('#') || markdownOrSubtitle.includes('\n'));
   const coverData = isFullMarkdown
     ? extractDocumentCoverData(markdownOrSubtitle, title)
     : {
         title: title || 'Executive Document',
-        subtitle: (markdownOrSubtitle && !markdownOrSubtitle.includes('#')) ? markdownOrSubtitle : 'Comprehensive architectural breakdown, strategic analysis, and technical specifications.',
+        subtitle:
+          markdownOrSubtitle && !markdownOrSubtitle.includes('#')
+            ? markdownOrSubtitle
+            : 'Comprehensive architectural breakdown, strategic analysis, and technical specifications.',
         sections: ['Executive Summary', 'System Architecture', 'Implementation'],
         wordCount: options?.wordCount || 850,
         estimatedPages: options?.estimatedPages || 3,
       };
 
   const finalTitle = (coverData.title || title || 'Executive Document').trim();
-  const subtitle = (coverData.subtitle || 'Comprehensive analysis and technical specifications.').trim();
+  const subtitle = (
+    coverData.subtitle || 'Comprehensive analysis and technical specifications.'
+  ).trim();
   const estimatedPages = options?.estimatedPages || coverData.estimatedPages;
   const wordCount = options?.wordCount || coverData.wordCount;
 
@@ -725,17 +805,22 @@ export function createDocumentCoverSvg(
     .map((l, i) => `<tspan x="70" y="${subStartY + i * 28}">${escapeXml(l)}</tspan>`)
     .join('');
 
-  const sectionsMarkup = coverData.sections.length > 0
-    ? `<g transform="translate(70, ${subStartY + subLines.length * 28 + 26})">
-        ${coverData.sections.map((sec, i) => `
+  const sectionsMarkup =
+    coverData.sections.length > 0
+      ? `<g transform="translate(70, ${subStartY + subLines.length * 28 + 26})">
+        ${coverData.sections
+          .map(
+            (sec, i) => `
           <g transform="translate(${i * 240}, 0)">
             <rect width="220" height="34" rx="8" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.1)" stroke-width="1" />
             <circle cx="16" cy="17" r="3.5" fill="#4b88e8" />
             <text x="28" y="22" fill="#cbd5e1" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="500">${escapeXml(sec.slice(0, 24))}</text>
           </g>
-        `).join('')}
+        `
+          )
+          .join('')}
        </g>`
-    : '';
+      : '';
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675">
   <defs>
@@ -786,4 +871,3 @@ export function createDocumentCoverSvg(
   </g>
 </svg>`;
 }
-

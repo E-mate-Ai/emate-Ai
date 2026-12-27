@@ -1,18 +1,16 @@
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
-import { NextResponse, type NextRequest } from "next/server";
+import { createServerClient } from '@supabase/ssr';
+import { cookies } from 'next/headers';
+import { NextResponse, type NextRequest } from 'next/server';
 
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get('code');
   const next = requestUrl.searchParams.get('next') || '/ai-topper-chat';
-  
+
   // Use the exact origin the request came from so Safari doesn't strip cookies on cross-origin redirects
   const origin = requestUrl.origin;
   const canonicalOrigin =
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    'https://emate.live';
+    process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://emate.live';
   const redirectBase = origin || canonicalOrigin;
 
   if (!code) {
@@ -27,7 +25,8 @@ export async function GET(request: NextRequest) {
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!,
+    (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!,
     {
       cookies: {
         getAll() {
@@ -59,10 +58,12 @@ export async function GET(request: NextRequest) {
   if (sessionError) {
     console.error('[auth/callback] exchange failed:', sessionError.message);
     return NextResponse.redirect(
-      new URL(`/sign-up-login-screen?error=${encodeURIComponent(sessionError.message)}`, redirectBase)
+      new URL(
+        `/sign-up-login-screen?error=${encodeURIComponent(sessionError.message)}`,
+        redirectBase
+      )
     );
   }
-
 
   const {
     data: { user },

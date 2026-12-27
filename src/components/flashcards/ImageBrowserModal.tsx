@@ -13,7 +13,6 @@ import {
   Image as ImageIcon,
   Compass,
   AlertCircle,
-  RefreshCw,
 } from 'lucide-react';
 
 interface ImageBrowserModalProps {
@@ -50,45 +49,50 @@ export default function ImageBrowserModal({
     `${conceptName || initialQuery} labeled`,
     `${conceptName || initialQuery} anatomy`,
     topic,
-  ].filter(Boolean).filter((val, idx, arr) => arr.indexOf(val) === idx);
+  ]
+    .filter(Boolean)
+    .filter((val, idx, arr) => arr.indexOf(val) === idx);
 
-  const fetchImages = async (searchTerm: string) => {
-    if (!searchTerm.trim()) return;
-    setLoading(true);
-    setError(null);
+  const fetchImages = React.useCallback(
+    async (searchTerm: string) => {
+      if (!searchTerm.trim()) return;
+      setLoading(true);
+      setError(null);
 
-    try {
-      const res = await fetch('/api/flashcards/image-search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query: searchTerm.trim(),
-          topic,
-          conceptName,
-          mode: 'browse',
-          limit: 12,
-        }),
-      });
+      try {
+        const res = await fetch('/api/flashcards/image-search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query: searchTerm.trim(),
+            topic,
+            conceptName,
+            mode: 'browse',
+            limit: 12,
+          }),
+        });
 
-      if (!res.ok) {
-        throw new Error('Failed to search Wikimedia Commons');
+        if (!res.ok) {
+          throw new Error('Failed to search Wikimedia Commons');
+        }
+
+        const data = await res.json();
+        const fetched: EducationalImage[] = data.images || [];
+
+        // Always include the AI educational diagram SVG as an option
+        const diagramSVG = generateEducationalDiagramSVG(conceptName || searchTerm, topic);
+        setImages([...fetched, diagramSVG]);
+      } catch (err) {
+        console.warn('[ImageBrowserModal] Search error:', err);
+        setError('Could not reach Wikimedia Commons. Using educational diagram fallback.');
+        const diagramSVG = generateEducationalDiagramSVG(conceptName || searchTerm, topic);
+        setImages([diagramSVG]);
+      } finally {
+        setLoading(false);
       }
-
-      const data = await res.json();
-      const fetched: EducationalImage[] = data.images || [];
-
-      // Always include the AI educational diagram SVG as an option
-      const diagramSVG = generateEducationalDiagramSVG(conceptName || searchTerm, topic);
-      setImages([...fetched, diagramSVG]);
-    } catch (err: any) {
-      console.warn('[ImageBrowserModal] Search error:', err);
-      setError('Could not reach Wikimedia Commons. Using educational diagram fallback.');
-      const diagramSVG = generateEducationalDiagramSVG(conceptName || searchTerm, topic);
-      setImages([diagramSVG]);
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [conceptName, topic]
+  );
 
   useEffect(() => {
     if (isOpen) {
@@ -96,7 +100,7 @@ export default function ImageBrowserModal({
       setQuery(startingQuery);
       fetchImages(startingQuery);
     }
-  }, [isOpen, initialQuery, conceptName, topic]);
+  }, [isOpen, initialQuery, conceptName, topic, fetchImages]);
 
   if (!isOpen) return null;
 
@@ -125,7 +129,8 @@ export default function ImageBrowserModal({
                 Browse Educational Images
               </h3>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Search verified open-access figures, botanical plates &amp; diagrams from Wikimedia Commons
+                Search verified open-access figures, botanical plates &amp; diagrams from Wikimedia
+                Commons
               </p>
             </div>
           </div>
@@ -172,7 +177,9 @@ export default function ImageBrowserModal({
 
           {/* Quick chips */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] text-zinc-400">
-            <span className="shrink-0 font-medium text-zinc-500 dark:text-zinc-400">Suggestions:</span>
+            <span className="shrink-0 font-medium text-zinc-500 dark:text-zinc-400">
+              Suggestions:
+            </span>
             {suggestions.map((s, idx) => (
               <button
                 key={idx}
@@ -195,7 +202,9 @@ export default function ImageBrowserModal({
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <Loader2 size={32} className="animate-spin text-blue-600 dark:text-blue-400 mb-3" />
               <p className="text-sm font-semibold">Browsing Wikimedia Commons...</p>
-              <p className="text-xs text-zinc-400 mt-1">Retrieving verified educational illustrations</p>
+              <p className="text-xs text-zinc-400 mt-1">
+                Retrieving verified educational illustrations
+              </p>
             </div>
           ) : error ? (
             <div className="flex items-center gap-2 rounded-2xl p-4 bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs">
@@ -266,7 +275,9 @@ export default function ImageBrowserModal({
 
                       <div className="mt-3 flex items-center justify-between pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
                         <span className="text-[9px] uppercase tracking-wider font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded-sm">
-                          {img.license ? img.license.split('/')[0].slice(0, 16) : 'Verified License'}
+                          {img.license
+                            ? img.license.split('/')[0].slice(0, 16)
+                            : 'Verified License'}
                         </span>
 
                         <div className="flex items-center gap-2">
@@ -305,7 +316,9 @@ export default function ImageBrowserModal({
         {/* Footer */}
         <div className="flex items-center justify-between border-t px-6 py-4 border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60">
           <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            {selectedImage ? `Selected: ${selectedImage.alt.slice(0, 45)}...` : 'Click an image to select it for this flashcard'}
+            {selectedImage
+              ? `Selected: ${selectedImage.alt.slice(0, 45)}...`
+              : 'Click an image to select it for this flashcard'}
           </p>
           <div className="flex items-center gap-2">
             <button

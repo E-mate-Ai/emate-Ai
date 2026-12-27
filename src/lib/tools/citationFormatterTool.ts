@@ -32,8 +32,9 @@ export const citationFormatterTool: Tool<CitationFormatterInput, Citation[]> = {
     const { chunks, maxPreviewChars = 180 } = input;
     if (!chunks || chunks.length === 0) return [];
 
-    return chunks.map((c: any) => ({
-      sourceFileId: c.metadata?.document_id || c.source,
+    return chunks.map((c) => ({
+      sourceFileId:
+        (typeof c.metadata?.document_id === 'string' && c.metadata.document_id) || c.source,
       sourceFileName: c.source,
       page: c.pageOrSection,
       section: typeof c.pageOrSection === 'string' ? c.pageOrSection : undefined,

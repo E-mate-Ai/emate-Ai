@@ -40,9 +40,7 @@ export const metadata: Metadata = {
 };
 
 const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  process.env.NEXT_PUBLIC_APP_URL ||
-  'https://emate.live';
+  process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://emate.live';
 
 export default function AIStudyPlannerPage() {
   const structuredData = {

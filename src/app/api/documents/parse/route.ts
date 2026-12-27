@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { parseDocument, DocumentParsingError } from '@/lib/ingestion/documentParser';
-import { chunkDocument } from '@/lib/ingestion/chunker';
+import { DocumentParsingError } from '@/lib/ingestion/documentParser';
+import { readDocument } from '@/lib/ingestion/readDocument';
 import { storeDocumentAndChunks } from '@/lib/ingestion/chunkStorage';
 import { createClient as createSupabaseServer } from '@/lib/supabase/server';
 
@@ -17,7 +17,9 @@ export const runtime = 'nodejs';
 export async function POST(req: NextRequest) {
   try {
     const contentType = req.headers.get('content-type') || '';
-    const shouldChunk = req.nextUrl.searchParams.get('chunk') === 'true' || req.nextUrl.searchParams.get('store') === 'true';
+    const shouldChunk =
+      req.nextUrl.searchParams.get('chunk') === 'true' ||
+      req.nextUrl.searchParams.get('store') === 'true';
     const shouldStore = req.nextUrl.searchParams.get('store') === 'true';
     const subject = req.nextUrl.searchParams.get('subject') || undefined;
 
@@ -25,7 +27,9 @@ export async function POST(req: NextRequest) {
     let authenticatedUserId: string | null = null;
     try {
       const supabase = await createSupabaseServer();
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       authenticatedUserId = user?.id ?? null;
     } catch {
       // Unauthenticated guest user
@@ -47,13 +51,10 @@ export async function POST(req: NextRequest) {
       const arrayBuffer = await file.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
 
-      const parsedDoc = await parseDocument({
-        buffer,
-        fileName: file.name,
-        mimeType: file.type,
-      });
-
-      const chunkResult = (shouldChunk || formStore) ? chunkDocument(parsedDoc) : undefined;
+      const { parsedDoc, chunkResult } = await readDocument(
+        { buffer, fileName: file.name, mimeType: file.type },
+        shouldChunk || formStore
+      );
       let storageResult = undefined;
 
       if (formStore && chunkResult && authenticatedUserId) {
@@ -96,21 +97,21 @@ export async function POST(req: NextRequest) {
 
       if (!fileName || !fileData) {
         return NextResponse.json(
-          { error: 'Invalid JSON payload. Expected "fileName" and "fileData" (base64 string).', code: 'INVALID_PAYLOAD' },
+          {
+            error: 'Invalid JSON payload. Expected "fileName" and "fileData" (base64 string).',
+            code: 'INVALID_PAYLOAD',
+          },
           { status: 400 }
         );
       }
 
       const buffer = Buffer.from(fileData, 'base64');
-      const parsedDoc = await parseDocument({
-        buffer,
-        fileName,
-        mimeType,
-      });
-
       const effectiveStore = (store || shouldStore) && !!authenticatedUserId;
       const effectiveChunk = shouldChunk || chunk || effectiveStore;
-      const chunkResult = effectiveChunk ? chunkDocument(parsedDoc) : undefined;
+      const { parsedDoc, chunkResult } = await readDocument(
+        { buffer, fileName, mimeType },
+        effectiveChunk
+      );
       let storageResult = undefined;
 
       if (effectiveStore && chunkResult && authenticatedUserId) {
@@ -147,10 +148,13 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json(
-      { error: 'Content-Type must be multipart/form-data or application/json.', code: 'INVALID_CONTENT_TYPE' },
+      {
+        error: 'Content-Type must be multipart/form-data or application/json.',
+        code: 'INVALID_CONTENT_TYPE',
+      },
       { status: 415 }
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error('[POST /api/documents/parse] Error details:', {
       message: error?.message,
       code: error?.code,

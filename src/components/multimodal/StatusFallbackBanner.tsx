@@ -1,7 +1,6 @@
 'use client';
 
-import React from 'react';
-import { AlertCircle, ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 
 interface StatusFallbackBannerProps {
   message: string;

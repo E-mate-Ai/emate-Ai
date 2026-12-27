@@ -18,9 +18,7 @@ export async function generateDocumentSummary(
   options?: { apiKey?: string; model?: string }
 ): Promise<DocumentSummaryResult> {
   const apiKey =
-    options?.apiKey ||
-    process.env.OPENROUTER_SERVER_FREE_KEY ||
-    process.env.OPENROUTER_API_KEY;
+    options?.apiKey || process.env.OPENROUTER_SERVER_FREE_KEY || process.env.OPENROUTER_API_KEY;
 
   // Build condensed source text representing the document (up to ~3500 words)
   let sampledText = '';
@@ -53,30 +51,35 @@ ${sampledText.slice(0, 14000)}
 
       const response = await openRouterCompletion(apiKey, {
         model: options?.model || 'google/gemini-2.0-flash:free',
-        messages: [{ role: 'user', content: prompt }],
+        messages: [{ role: 'user' as const, content: prompt }],
         temperature: 0.3,
         max_tokens: 600,
       });
 
-      const choiceContent = (response as any)?.choices?.[0]?.message?.content;
+      const choiceContent = response?.choices?.[0]?.message?.content;
       if (typeof choiceContent === 'string' && choiceContent.trim().length > 20) {
         return {
           summary: choiceContent.trim(),
         };
       }
     } catch (err) {
-      console.warn('[Document Summarizer] LLM summary generation failed, falling back to extractive summary:', err);
+      console.warn(
+        '[Document Summarizer] LLM summary generation failed, falling back to extractive summary:',
+        err
+      );
     }
   }
 
   // Local extractive fallback
-  const leadText = document.extractedText?.slice(0, 450) || chunks[0]?.text?.slice(0, 450) || 'Study document.';
+  const leadText =
+    document.extractedText?.slice(0, 450) || chunks[0]?.text?.slice(0, 450) || 'Study document.';
   const headings = chunks
     .map((c) => c.metadata?.heading)
     .filter((h): h is string => Boolean(h && h.trim()))
     .slice(0, 5);
 
-  const fallbackSummary = `🎯 Overview: ${document.fileName} (${document.fileType.toUpperCase()}, ${chunks.length} sections, ~${document.totalEstimatedWords || 0} words).\n\n` +
+  const fallbackSummary =
+    `🎯 Overview: ${document.fileName} (${document.fileType.toUpperCase()}, ${chunks.length} sections, ~${document.totalEstimatedWords || 0} words).\n\n` +
     `🔑 Content Highlights: ${leadText.replace(/\s+/g, ' ').trim()}...\n\n` +
     (headings.length > 0 ? `📌 Main Sections: ${headings.join(' • ')}` : '');
 

@@ -40,7 +40,15 @@ export interface UnifiedModelMetadata {
   /** Badge / visual chip text */
   badge: string;
   /** Category for UI grouping */
-  category: 'Flagship' | 'Google' | 'Meta' | 'NVIDIA' | 'DeepSeek' | 'Anthropic' | 'OpenAI' | 'Other';
+  category:
+    | 'Flagship'
+    | 'Google'
+    | 'Meta'
+    | 'NVIDIA'
+    | 'DeepSeek'
+    | 'Anthropic'
+    | 'OpenAI'
+    | 'Other';
   /** Supported input modalities */
   inputModalities: InputModality[];
   /** Supported output modalities */

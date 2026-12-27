@@ -43,7 +43,7 @@ export async function POST(req: Request) {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });
-  } catch (err: any) {
+  } catch (err) {
     return new Response(
       JSON.stringify({ error: err.message || 'Failed to generate explanation.' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }

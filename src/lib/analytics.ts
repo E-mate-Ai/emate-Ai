@@ -4,8 +4,8 @@ type EventParams = Record<string, string | number | boolean | undefined | null>;
 
 declare global {
   interface Window {
-    gtag?: (...args: any[]) => void;
-    dataLayer?: any[];
+    gtag?: (...args: unknown[]) => void;
+    dataLayer?: unknown[];
   }
 }
 
@@ -18,7 +18,7 @@ export function trackEvent(eventName: string, params?: EventParams) {
 
   // Log in development for auditability
   if (process.env.NODE_ENV === 'development') {
-    console.debug(`[Analytics] Event "${eventName}":`, params);
+    console.info(`[Analytics] Event "${eventName}":`, params);
   }
 
   // 1. Google Analytics gtag if initialized
@@ -32,7 +32,9 @@ export function trackEvent(eventName: string, params?: EventParams) {
       detail: { eventName, params, timestamp: Date.now() },
     });
     window.dispatchEvent(customEvt);
-  } catch (_) {}
+  } catch (_) {
+    /* Optional operation, continue on failure. */
+  }
 }
 
 /**

@@ -31,7 +31,11 @@ export function validateCitation(item: unknown): item is Citation {
   );
 }
 
-export function validateCitations(items: unknown): { valid: boolean; data: Citation[]; error?: string } {
+export function validateCitations(items: unknown): {
+  valid: boolean;
+  data: Citation[];
+  error?: string;
+} {
   if (!Array.isArray(items)) {
     return { valid: false, data: [], error: 'Citations payload must be an array.' };
   }
@@ -81,7 +85,10 @@ export function validateAndNormalizeMCQQuestion(
   }
 
   if (rawOptions.length < 2) {
-    return { valid: false, error: `Question "${questionText.slice(0, 30)}..." has fewer than 2 options.` };
+    return {
+      valid: false,
+      error: `Question "${questionText.slice(0, 30)}..." has fewer than 2 options.`,
+    };
   }
 
   const stringOptions = rawOptions.map((opt) => String(opt ?? '').trim());
@@ -105,16 +112,22 @@ export function validateAndNormalizeMCQQuestion(
   } else if (typeof q.correctAnswer === 'string') {
     const cleanAns = q.correctAnswer.trim().toUpperCase();
     if (cleanAns === 'A' || cleanAns === 'OPTION A' || cleanAns.startsWith('A)')) correctIndex = 0;
-    else if (cleanAns === 'B' || cleanAns === 'OPTION B' || cleanAns.startsWith('B)')) correctIndex = 1;
-    else if (cleanAns === 'C' || cleanAns === 'OPTION C' || cleanAns.startsWith('C)')) correctIndex = 2;
-    else if (cleanAns === 'D' || cleanAns === 'OPTION D' || cleanAns.startsWith('D)')) correctIndex = 3;
+    else if (cleanAns === 'B' || cleanAns === 'OPTION B' || cleanAns.startsWith('B)'))
+      correctIndex = 1;
+    else if (cleanAns === 'C' || cleanAns === 'OPTION C' || cleanAns.startsWith('C)'))
+      correctIndex = 2;
+    else if (cleanAns === 'D' || cleanAns === 'OPTION D' || cleanAns.startsWith('D)'))
+      correctIndex = 3;
     else {
       const parsedNum = parseInt(cleanAns, 10);
       correctIndex = !isNaN(parsedNum) && parsedNum >= 0 && parsedNum <= 3 ? parsedNum : 0;
     }
   }
 
-  const topicTag = typeof q.topicTag === 'string' && q.topicTag.trim() ? q.topicTag.trim() : `Topic ${fallbackIndex + 1}`;
+  const topicTag =
+    typeof q.topicTag === 'string' && q.topicTag.trim()
+      ? q.topicTag.trim()
+      : `Topic ${fallbackIndex + 1}`;
   const explanation = typeof q.explanation === 'string' ? q.explanation.trim() : '';
 
   return {
@@ -174,7 +187,9 @@ export function validateAndNormalizeMCQQuiz(
   }
 
   const rawObj = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
-  const quizId = String(rawObj.id || `quiz-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  const quizId = String(
+    rawObj.id || `quiz-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  );
   const subject = String(rawObj.subject || metadata?.subject || 'General Study');
   const unit = String(rawObj.unit || metadata?.unit || '');
   const createdAt = String(rawObj.createdAt || new Date().toISOString());

@@ -27,11 +27,7 @@ export async function GET() {
         .select('subject, notebook_data, updated_at')
         .eq('user_id', user.id)
         .order('updated_at', { ascending: false }),
-      supabase
-        .from('user_subjects')
-        .select('subjects')
-        .eq('user_id', user.id)
-        .maybeSingle(),
+      supabase.from('user_subjects').select('subjects').eq('user_id', user.id).maybeSingle(),
     ]);
 
     if (notebooksResult.error) {
@@ -46,10 +42,10 @@ export async function GET() {
       notebook: row.notebook_data,
     }));
 
-    const subjects = (subjectsResult.data?.subjects as any[]) ?? [];
+    const subjects = (subjectsResult.data?.subjects as string[]) ?? [];
 
     return NextResponse.json({ notebooks, subjects });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[/api/user/notebooks] unexpected error:', err);
     return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
   }

@@ -1,6 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { matchSkillRequest, parseSkillFrontmatter, parseSkillMarkdown, type SkillAttachment, type SkillDescription, type SkillId } from './core';
+import {
+  matchSkillRequest,
+  parseSkillFrontmatter,
+  parseSkillMarkdown,
+  type SkillAttachment,
+  type SkillDescription,
+  type SkillId,
+} from './core';
 
 const SKILL_IDS: SkillId[] = [
   'web-research',
@@ -15,10 +22,16 @@ const MAX_SKILL_FILE_BYTES = 24_000;
 const MAX_RESOURCE_BYTES = 64_000;
 const RESOURCE_EXTENSIONS = new Set(['.md', '.txt', '.json', '.csv']);
 
+function availability(skill: SkillDescription): SkillDescription {
+  return skill.id === 'web-research' && process.env.BRAVE_SEARCH_API_KEY
+    ? { ...skill, status: 'enabled' }
+    : skill;
+}
 function readSkill(id: SkillId) {
   const filePath = path.join(SKILLS_DIRECTORY, id, 'SKILL.md');
   const stat = fs.statSync(filePath);
-  if (stat.size > MAX_SKILL_FILE_BYTES) throw new Error(`Skill ${id} exceeds the instruction size limit.`);
+  if (stat.size > MAX_SKILL_FILE_BYTES)
+    throw new Error(`Skill ${id} exceeds the instruction size limit.`);
   return parseSkillMarkdown(id, fs.readFileSync(filePath, 'utf8'));
 }
 
@@ -36,7 +49,7 @@ function readSkillDescription(id: SkillId): SkillDescription {
 
 /** Loads metadata only. Instruction bodies are not read for catalog requests. */
 export function listSkillDescriptions(): SkillDescription[] {
-  return SKILL_IDS.map(readSkillDescription);
+  return SKILL_IDS.map(readSkillDescription).map(availability);
 }
 
 /** Loads only the matched skill's trusted, repository-owned instructions. */
@@ -59,7 +72,8 @@ export function loadSkillResource(id: SkillId, resourceName: string): string {
     throw new Error('Invalid skill resource path.');
   }
   const stat = fs.statSync(resourcePath);
-  if (!stat.isFile() || stat.size > MAX_RESOURCE_BYTES) throw new Error('Skill resource is unavailable or too large.');
+  if (!stat.isFile() || stat.size > MAX_RESOURCE_BYTES)
+    throw new Error('Skill resource is unavailable or too large.');
   return fs.readFileSync(resourcePath, 'utf8');
 }
 
@@ -67,5 +81,5 @@ export function resolveSkillForRequest(userText: string, attachments: SkillAttac
   const id = matchSkillRequest(userText, attachments);
   if (!id) return null;
   const { description, instructions } = readSkill(id);
-  return { ...description, instructions };
+  return { ...availability(description), instructions };
 }

@@ -44,7 +44,9 @@ export default function AppLayout({ children }: AppLayoutProps) {
           setPopupTitle('Login or sign up for free');
           setPopupSubtitle('Save and sync your searches');
         }
-      } catch {}
+      } catch {
+        /* Optional operation, continue on failure. */
+      }
     };
 
     const handleOpenPopup = async () => {
@@ -86,7 +88,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
       const saved = localStorage.getItem('nk-sidebar-open');
       if (saved !== null) setSidebarOpen(saved === 'true');
     };
-    const handleOpenSourcesEvent = (e: any) => {
+    const handleOpenSourcesEvent = (e: CustomEvent<{ subject?: string }>) => {
       const subj = e.detail?.subject || localStorage.getItem('nk-subject') || '';
       if (subj) {
         setSourcesSubject(subj);

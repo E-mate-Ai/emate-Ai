@@ -22,10 +22,7 @@ const siteUrl = 'https://emate.live';
  *   <Breadcrumbs items={[{ label: 'AI Flashcard Generator', href: '/ai-flashcard-generator' }]} />
  */
 export default function Breadcrumbs({ items, className = '' }: BreadcrumbsProps) {
-  const allItems: BreadcrumbItem[] = [
-    { label: 'Home', href: '/' },
-    ...items,
-  ];
+  const allItems: BreadcrumbItem[] = [{ label: 'Home', href: '/' }, ...items];
 
   // JSON-LD BreadcrumbList
   const breadcrumbJsonLd = {

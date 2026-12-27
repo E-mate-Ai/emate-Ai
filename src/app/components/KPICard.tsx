@@ -1,6 +1,4 @@
-import React from 'react';
 import { Target, Flame, Layers, AlertTriangle } from 'lucide-react';
-import Icon from '@/components/ui/AppIcon';
 
 type AccentColor = 'blue' | 'orange' | 'purple' | 'red';
 type DeltaType = 'positive' | 'negative' | 'neutral';

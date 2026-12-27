@@ -65,9 +65,7 @@ export interface BudgetEnforcementResult {
  * 3. Drop oldest conversation history messages only when still over budget.
  * 4. Current user message and core system identity are NEVER dropped.
  */
-export function enforceContextBudget(
-  input: BudgetEnforcementInput
-): BudgetEnforcementResult {
+export function enforceContextBudget(input: BudgetEnforcementInput): BudgetEnforcementResult {
   const maxBudget = input.maxInputTokens || CONTEXT_BUDGET.MAX_INPUT_TOKENS;
 
   const baseSystemTokens = countTokens(input.systemPrompt);
@@ -75,16 +73,16 @@ export function enforceContextBudget(
 
   // Mandatory non-negotiable minimum (base system + user message)
   const nonNegotiableTokens = baseSystemTokens + userQueryTokens;
-  let remainingBudget = Math.max(0, maxBudget - nonNegotiableTokens);
 
-  let activeHistory = [...(input.historyMessages || [])];
-  let activeChunks = [...(input.retrievedChunks || [])];
+  const activeHistory = [...(input.historyMessages || [])];
+  const activeChunks = [...(input.retrievedChunks || [])];
   let activeNotebook = input.notebookContext || '';
 
   const initialHistoryTokens = activeHistory.reduce((acc, m) => acc + countTokens(m.content), 0);
   const initialChunkTokens = activeChunks.reduce((acc, c) => acc + countTokens(c.text), 0);
   const initialNotebookTokens = countTokens(activeNotebook);
-  const initialTotal = nonNegotiableTokens + initialHistoryTokens + initialChunkTokens + initialNotebookTokens;
+  const initialTotal =
+    nonNegotiableTokens + initialHistoryTokens + initialChunkTokens + initialNotebookTokens;
 
   let trimmedHistoryCount = 0;
   let trimmedChunkCount = 0;
@@ -121,7 +119,8 @@ export function enforceContextBudget(
     const excess = currentTotal - maxBudget;
     const allowedChars = Math.max(200, (countTokens(activeNotebook) - excess) * 3.5);
     activeNotebook = activeNotebook.slice(0, allowedChars) + '...';
-    currentTotal = nonNegotiableTokens +
+    currentTotal =
+      nonNegotiableTokens +
       activeHistory.reduce((acc, m) => acc + countTokens(m.content), 0) +
       activeChunks.reduce((acc, c) => acc + countTokens(c.text), 0) +
       countTokens(activeNotebook);
@@ -143,11 +142,11 @@ export function enforceContextBudget(
 
   // ── Log telemetry ────────────────────────────────────────────────────────
   if (isTrimmed) {
-    console.log(
+    console.info(
       `[Context Budget] ✂️ Trimmed ${trimmedHistoryCount} history turn(s) & ${trimmedChunkCount} chunk(s) | Final Input: ~${currentTotal} tokens (Budget: ${maxBudget}, Saved: ~${tokensSaved} tokens)`
     );
   } else {
-    console.log(
+    console.info(
       `[Context Budget] ✅ Within Budget | Input: ~${currentTotal} tokens / ${maxBudget} budget ceiling`
     );
   }

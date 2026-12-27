@@ -72,8 +72,8 @@ export async function signInWithGoogle() {
     (process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
       : process.env.VERCEL_URL
-      ? `https://${process.env.VERCEL_URL}`
-      : 'https://emate.live');
+        ? `https://${process.env.VERCEL_URL}`
+        : 'https://emate.live');
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',

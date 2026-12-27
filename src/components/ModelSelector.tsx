@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useRef, useMemo } from 'react';
+import { useEffect, useState, useRef, useMemo } from 'react';
 import {
   Cpu,
   ChevronDown,
@@ -10,7 +10,6 @@ import {
   Code2,
   Image as ImageIcon,
   Eye,
-  Layers,
   Zap,
 } from 'lucide-react';
 import { MASTER_MODEL_REGISTRY } from '@/lib/multimodal/registry';
@@ -49,7 +48,9 @@ export function ModelSelector({
   const [models] = useState<UnifiedModelMetadata[]>(MASTER_MODEL_REGISTRY);
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedFilter, setSelectedFilter] = useState<'All' | 'Code' | 'Vision' | 'Image' | '1M Context'>('All');
+  const [selectedFilter, setSelectedFilter] = useState<
+    'All' | 'Code' | 'Vision' | 'Image' | '1M Context'
+  >('All');
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const isDark = theme === 'dark';
@@ -74,9 +75,7 @@ export function ModelSelector({
   }, [isOpen]);
 
   const selectedModelObj =
-    models.find((m) => m.id === currentModel) ||
-    models.find((m) => m.id === 'emate') ||
-    models[0];
+    models.find((m) => m.id === currentModel) || models.find((m) => m.id === 'emate') || models[0];
 
   const filteredModels = useMemo(() => {
     return models.filter((m) => {
@@ -122,7 +121,8 @@ export function ModelSelector({
       >
         {selectedModelObj.id === 'auto' ? (
           <Sparkles size={13} className="text-amber-500 animate-pulse" />
-        ) : selectedModelObj.id === 'emate' || selectedModelObj.name.toLowerCase().includes('emate') ? (
+        ) : selectedModelObj.id === 'emate' ||
+          selectedModelObj.name.toLowerCase().includes('emate') ? (
           <EMateBadgeIcon />
         ) : selectedModelObj.capabilities.supportsImageGeneration ? (
           <ImageIcon size={13} className="text-pink-500" />
@@ -131,7 +131,9 @@ export function ModelSelector({
         ) : (
           <Cpu size={12} className={isDark ? 'text-zinc-400' : 'text-zinc-500'} />
         )}
-        <span className="truncate max-w-[80px] sm:max-w-[130px] font-medium">{selectedModelObj.name}</span>
+        <span className="truncate max-w-[80px] sm:max-w-[130px] font-medium">
+          {selectedModelObj.name}
+        </span>
         <ChevronDown
           size={10}
           className={`transition-transform duration-200 opacity-60 ${isOpen ? 'rotate-180' : ''}`}

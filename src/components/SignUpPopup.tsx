@@ -1,4 +1,5 @@
 'use client';
+import NextImage from 'next/image';
 
 import React, { useState, useEffect } from 'react';
 import { X, Loader2, Mail, Lock, ArrowLeft, Eye, EyeOff } from 'lucide-react';
@@ -37,13 +38,17 @@ export default function SignUpPopup({
       if (savedTheme === 'dark' || savedTheme === 'light') {
         setTheme(savedTheme);
       }
-    } catch {}
+    } catch {
+      /* Optional operation, continue on failure. */
+    }
 
     const handleStorage = () => {
       try {
         const t = localStorage?.getItem('nk-theme') as 'light' | 'dark' | null;
         setTheme(t || 'light');
-      } catch {}
+      } catch {
+        /* Optional operation, continue on failure. */
+      }
     };
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
@@ -66,7 +71,9 @@ export default function SignUpPopup({
     if (typeof window !== 'undefined') {
       try {
         window.localStorage?.setItem('nk-signup-popup-suppressed', 'true');
-      } catch {}
+      } catch {
+        /* Optional operation, continue on failure. */
+      }
     }
   };
 
@@ -94,7 +101,7 @@ export default function SignUpPopup({
       if (data?.url) {
         window.location.assign(data.url);
       }
-    } catch (err: any) {
+    } catch (err) {
       toast.error(err?.message || 'Google sign-in failed');
       setGoogleLoading(false);
     }
@@ -120,7 +127,7 @@ export default function SignUpPopup({
       if (data?.url) {
         window.location.assign(data.url);
       }
-    } catch (err: any) {
+    } catch (err) {
       toast.error(err?.message || 'Apple sign-in failed');
       setAppleLoading(false);
     }
@@ -217,12 +224,11 @@ export default function SignUpPopup({
           window.location.reload();
         }, 150);
       }
-    } catch (err: any) {
+    } catch (err) {
       toast.error(err?.message || 'Authentication failed');
       setAuthLoading(false);
     }
   };
-
 
   const handleOpenAuthScreen = (e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -247,7 +253,7 @@ export default function SignUpPopup({
           ? '0 20px 50px -10px rgba(0, 0, 0, 0.7), 0 0 20px rgba(138, 162, 255, 0.1)'
           : '0 20px 50px -10px rgba(0, 0, 0, 0.12), 0 0 20px rgba(0, 0, 0, 0.04)',
         color: isDark ? '#ffffff' : '#09090b',
-        fontFamily: "'Inter', sans-serif",
+        fontFamily: 'var(--font-inter), sans-serif',
       }}
     >
       {/* Close button */}
@@ -291,7 +297,14 @@ export default function SignUpPopup({
             borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)',
           }}
         >
-          <img src="/asset/images/e.svg" alt="e-Mate AI" className="h-7 w-7 object-contain" />
+          <NextImage
+            unoptimized
+            width={64}
+            height={64}
+            src="/asset/images/e.svg"
+            alt="e-Mate AI"
+            className="h-7 w-7 object-contain"
+          />
         </div>
 
         <h3
@@ -300,10 +313,7 @@ export default function SignUpPopup({
         >
           {step === 'password' ? (isSignUpMode ? 'Create your account' : 'Welcome back') : title}
         </h3>
-        <p
-          className="text-xs font-medium mb-5"
-          style={{ color: isDark ? '#a1a1aa' : '#71717a' }}
-        >
+        <p className="text-xs font-medium mb-5" style={{ color: isDark ? '#a1a1aa' : '#71717a' }}>
           {step === 'password' ? email : subtitle}
         </p>
       </div>
@@ -400,7 +410,6 @@ export default function SignUpPopup({
             </button>
           </form>
 
-
           {/* Footer options */}
           <div className="pt-2 flex flex-col items-center gap-1.5 text-center">
             <button
@@ -467,11 +476,7 @@ export default function SignUpPopup({
               border: isDark ? '1px solid rgba(255,255,255,0.1)' : 'transparent',
             }}
           >
-            {authLoading ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <Lock size={14} />
-            )}
+            {authLoading ? <Loader2 size={14} className="animate-spin" /> : <Lock size={14} />}
             <span>{isSignUpMode ? 'Create account' : 'Sign in'}</span>
           </button>
 
@@ -484,7 +489,9 @@ export default function SignUpPopup({
               }}
               className="text-blue-500 hover:underline cursor-pointer"
             >
-              {isSignUpMode ? 'Already have an account? Sign in' : "Don't have an account? Create one"}
+              {isSignUpMode
+                ? 'Already have an account? Sign in'
+                : "Don't have an account? Create one"}
             </button>
             <button
               type="button"
@@ -499,4 +506,3 @@ export default function SignUpPopup({
     </div>
   );
 }
-

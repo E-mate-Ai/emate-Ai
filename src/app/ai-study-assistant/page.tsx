@@ -7,11 +7,9 @@ import Breadcrumbs from '@/components/Breadcrumbs';
 import { Button } from '@/components/ui/button';
 import {
   Sparkles,
-  BookOpen,
   Brain,
   Layers,
   CheckCircle2,
-  ArrowRight,
   Clock,
   Compass,
   GraduationCap,
@@ -54,9 +52,7 @@ export const metadata: Metadata = {
 };
 
 const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  process.env.NEXT_PUBLIC_APP_URL ||
-  'https://emate.live';
+  process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://emate.live';
 
 const workflows = [
   {
@@ -144,7 +140,10 @@ export default function AIStudyAssistantPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
       <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
-        <Breadcrumbs items={[{ label: 'AI Study Assistant', href: '/ai-study-assistant' }]} className="mb-6" />
+        <Breadcrumbs
+          items={[{ label: 'AI Study Assistant', href: '/ai-study-assistant' }]}
+          className="mb-6"
+        />
         {/* Hero Section */}
         <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-10 dark:border-zinc-700 dark:bg-[#303030]">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-blue-50 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
@@ -158,20 +157,22 @@ export default function AIStudyAssistantPage() {
                 The AI study assistant built for serious academic results.
               </h1>
               <p className="mt-5 max-w-2xl text-lg text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                e-Mate AI turns your syllabus, lecture notes, and textbook PDFs into an active learning workspace. Study concepts deeply, build retention with flashcards, and test your exam readiness before test day.
+                e-Mate AI turns your syllabus, lecture notes, and textbook PDFs into an active
+                learning workspace. Study concepts deeply, build retention with flashcards, and test
+                your exam readiness before test day.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button asChild size="lg">
                   <Link href="/">
-                  <Sparkles size={15} />
-                  <span>Start Studying Free</span>
+                    <Sparkles size={15} />
+                    <span>Start Studying Free</span>
                   </Link>
                 </Button>
                 <Button asChild variant="outline" size="lg">
                   <Link href="/ai-flashcard-generator">
-                  <Layers size={14} />
-                  <span>Flashcards Engine</span>
+                    <Layers size={14} />
+                    <span>Flashcards Engine</span>
                   </Link>
                 </Button>
               </div>
@@ -340,7 +341,9 @@ export default function AIStudyAssistantPage() {
                 className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5 dark:border-zinc-800 dark:bg-zinc-800/50"
               >
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-white">{f.q}</h3>
-                <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-2 leading-relaxed">{f.a}</p>
+                <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-2 leading-relaxed">
+                  {f.a}
+                </p>
               </div>
             ))}
           </div>
@@ -356,8 +359,8 @@ export default function AIStudyAssistantPage() {
           </p>
           <Button asChild size="lg" className="mt-6">
             <Link href="/">
-            <Sparkles size={16} />
-            <span>Open Study Assistant Free</span>
+              <Sparkles size={16} />
+              <span>Open Study Assistant Free</span>
             </Link>
           </Button>
         </section>

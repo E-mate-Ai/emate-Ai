@@ -1,13 +1,10 @@
 import PptxGenJS from 'pptxgenjs';
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } from 'docx';
 import {
   parsePresentationMarkdown,
   extractPresentationCoverData,
   extractPresentationPillars,
   detectPresentationTheme,
-  type PresentationTheme,
 } from '@/lib/presentationCover';
-import { buildUniversalDocx } from '@/lib/standardDocument';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,11 +19,18 @@ function parsePresentationContentSlides(markdown: string): Array<{
   return contentSlides.map((s, idx) => {
     const lines = s.content.trim().split('\n');
     const titleLine = lines.find((l) => l.trim().startsWith('## ') || l.trim().startsWith('# '));
-    const title = titleLine ? titleLine.replace(/^#{1,2}\s+/, '').trim() : s.marker || `Slide ${idx + 2}`;
+    const title = titleLine
+      ? titleLine.replace(/^#{1,2}\s+/, '').trim()
+      : s.marker || `Slide ${idx + 2}`;
 
-    const notesLine = lines.find((l) => l.includes('[Speaker notes:') || l.includes('Speaker notes:'));
+    const notesLine = lines.find(
+      (l) => l.includes('[Speaker notes:') || l.includes('Speaker notes:')
+    );
     const notes = notesLine
-      ? notesLine.replace(/\[?Speaker notes:?\s*/i, '').replace(/\]$/, '').trim()
+      ? notesLine
+          .replace(/\[?Speaker notes:?\s*/i, '')
+          .replace(/\]$/, '')
+          .trim()
       : undefined;
 
     const bullets = lines
@@ -42,11 +46,24 @@ function parsePresentationContentSlides(markdown: string): Array<{
           /^\*\*.+\*\*/.test(t)
         );
       })
-      .map((l) => l.replace(/^[-*•]\s+/, '').replace(/^\d+\.\s+/, '').trim());
+      .map((l) =>
+        l
+          .replace(/^[-*•]\s+/, '')
+          .replace(/^\d+\.\s+/, '')
+          .trim()
+      );
 
     return {
       title,
-      bullets: bullets.length > 0 ? bullets : [s.content.replace(/^#{1,6}\s+.*$/gm, '').trim().slice(0, 200)],
+      bullets:
+        bullets.length > 0
+          ? bullets
+          : [
+              s.content
+                .replace(/^#{1,6}\s+.*$/gm, '')
+                .trim()
+                .slice(0, 200),
+            ],
       notes,
     };
   });
@@ -54,18 +71,39 @@ function parsePresentationContentSlides(markdown: string): Array<{
 
 function detectPptSlideKicker(title: string, index: number): string {
   const lower = title.toLowerCase();
-  if (lower.includes('agenda') || lower.includes('roadmap') || lower.includes('outline')) return 'AGENDA & ROADMAP';
-  if (lower.includes('intro') || lower.includes('fundamental') || lower.includes('overview')) return 'FOUNDATIONS & CONCEPTS';
-  if (lower.includes('architect') || lower.includes('pillar') || lower.includes('core')) return 'CORE ARCHITECTURE & PILLARS';
-  if (lower.includes('algorithm') || lower.includes('mechanism') || lower.includes('method') || lower.includes('deep dive')) return 'DEEP DIVE & MECHANISMS';
-  if (lower.includes('applicat') || lower.includes('practice') || lower.includes('implement')) return 'PRACTICAL APPLICATIONS';
-  if (lower.includes('challenge') || lower.includes('risk') || lower.includes('limit')) return 'SYSTEMIC CHALLENGES & RISKS';
-  if (lower.includes('future') || lower.includes('conclusion') || lower.includes('takeaway')) return 'KEY TAKEAWAYS & NEXT STEPS';
-  const fallbacks = ['FOUNDATIONS & SCOPE', 'CORE PILLARS', 'STRATEGIC ANALYSIS', 'IMPLEMENTATION ROADMAP'];
+  if (lower.includes('agenda') || lower.includes('roadmap') || lower.includes('outline'))
+    return 'AGENDA & ROADMAP';
+  if (lower.includes('intro') || lower.includes('fundamental') || lower.includes('overview'))
+    return 'FOUNDATIONS & CONCEPTS';
+  if (lower.includes('architect') || lower.includes('pillar') || lower.includes('core'))
+    return 'CORE ARCHITECTURE & PILLARS';
+  if (
+    lower.includes('algorithm') ||
+    lower.includes('mechanism') ||
+    lower.includes('method') ||
+    lower.includes('deep dive')
+  )
+    return 'DEEP DIVE & MECHANISMS';
+  if (lower.includes('applicat') || lower.includes('practice') || lower.includes('implement'))
+    return 'PRACTICAL APPLICATIONS';
+  if (lower.includes('challenge') || lower.includes('risk') || lower.includes('limit'))
+    return 'SYSTEMIC CHALLENGES & RISKS';
+  if (lower.includes('future') || lower.includes('conclusion') || lower.includes('takeaway'))
+    return 'KEY TAKEAWAYS & NEXT STEPS';
+  const fallbacks = [
+    'FOUNDATIONS & SCOPE',
+    'CORE PILLARS',
+    'STRATEGIC ANALYSIS',
+    'IMPLEMENTATION ROADMAP',
+  ];
   return fallbacks[(index - 1) % fallbacks.length];
 }
 
-async function generatePptxBuffer(title: string, markdown: string, themeId?: string): Promise<Buffer> {
+async function generatePptxBuffer(
+  title: string,
+  markdown: string,
+  themeId?: string
+): Promise<Buffer> {
   const pres = new PptxGenJS();
   pres.defineLayout({ name: 'WIDE_16x9', width: 13.333, height: 7.5 });
   pres.layout = 'WIDE_16x9';
@@ -76,25 +114,36 @@ async function generatePptxBuffer(title: string, markdown: string, themeId?: str
   const coverData = extractPresentationCoverData(markdown, title);
   const slides = parsePresentationContentSlides(markdown);
   const totalSlides = slides.length + 1;
-  const theme = detectPresentationTheme(title + ' ' + (coverData.subtitle || '') + ' ' + markdown.slice(0, 500), themeId);
+  const theme = detectPresentationTheme(
+    title + ' ' + (coverData.subtitle || '') + ' ' + markdown.slice(0, 500),
+    themeId
+  );
 
   // Extract 4 pills from content
   const extractedPills = extractPresentationPillars(markdown);
-  const defaultPills = theme.id === 'ai-tech'
-    ? ['Core Concepts', 'Architectures', 'Model Training', 'Evaluation']
-    : theme.id === 'finance-business'
-    ? ['Financial Stability', 'Central Banking', 'Monetary Policy', 'Systemic Risk']
-    : theme.id === 'medical-health'
-    ? ['Clinical Evidence', 'Pathophysiology', 'Diagnostics', 'Therapeutics']
-    : theme.id === 'creative-marketing'
-    ? ['Brand Identity', 'Audience Growth', 'Visual Design', 'Campaign Strategy']
-    : ['Strategic Focus', 'Core Pillars', 'Architecture', 'Roadmap'];
+  const defaultPills =
+    theme.id === 'ai-tech'
+      ? ['Core Concepts', 'Architectures', 'Model Training', 'Evaluation']
+      : theme.id === 'finance-business'
+        ? ['Financial Stability', 'Central Banking', 'Monetary Policy', 'Systemic Risk']
+        : theme.id === 'medical-health'
+          ? ['Clinical Evidence', 'Pathophysiology', 'Diagnostics', 'Therapeutics']
+          : theme.id === 'creative-marketing'
+            ? ['Brand Identity', 'Audience Growth', 'Visual Design', 'Campaign Strategy']
+            : ['Strategic Focus', 'Core Pillars', 'Architecture', 'Roadmap'];
   const finalPills = (extractedPills.length >= 3 ? extractedPills : defaultPills).slice(0, 4);
 
   // Presenter line
   let presenterName = '';
-  const presenterMatch = markdown.match(/(?:Presented by|Author:|Prepared by|Speaker:)\s*([A-Za-z\s.]+)/i);
-  if (presenterMatch && presenterMatch[1] && presenterMatch[1].trim().length > 2 && presenterMatch[1].trim().length < 40) {
+  const presenterMatch = markdown.match(
+    /(?:Presented by|Author:|Prepared by|Speaker:)\s*([A-Za-z\s.]+)/i
+  );
+  if (
+    presenterMatch &&
+    presenterMatch[1] &&
+    presenterMatch[1].trim().length > 2 &&
+    presenterMatch[1].trim().length < 40
+  ) {
     presenterName = `Presented by ${presenterMatch[1].trim()}`;
   }
 
@@ -255,7 +304,10 @@ async function generatePptxBuffer(title: string, markdown: string, themeId?: str
       const isTakeaway = /takeaway/i.test(b) || /key insight/i.test(b) || /conclusion/i.test(b);
       const boldMatch = /^\*\*(.*?)\*\*[\s:-]*(.*)$/.exec(b);
       const itemTitle = boldMatch ? boldMatch[1].trim() : b.slice(0, 32).trim();
-      const itemDesc = boldMatch && boldMatch[2] ? boldMatch[2].trim() : b.replace(/^\*\*(.*?)\*\*/, '').trim() || itemTitle;
+      const itemDesc =
+        boldMatch && boldMatch[2]
+          ? boldMatch[2].trim()
+          : b.replace(/^\*\*(.*?)\*\*/, '').trim() || itemTitle;
 
       if (isTakeaway && !takeaway) {
         takeaway = itemDesc || itemTitle;
@@ -375,13 +427,22 @@ async function generatePptxBuffer(title: string, markdown: string, themeId?: str
 }
 
 async function generateDocxBuffer(title: string, markdown: string): Promise<Buffer> {
+  const [{ Packer }, { buildUniversalDocx }] = await Promise.all([
+    import('docx'),
+    import('@/lib/standardDocument'),
+  ]);
   const doc = buildUniversalDocx(title, markdown);
   return await Packer.toBuffer(doc);
 }
 
 export async function POST(req: Request) {
   try {
-    const { title = 'Document', content = '', format = 'docx', themeId } = await req.json().catch(() => ({}));
+    const {
+      title = 'Document',
+      content = '',
+      format = 'docx',
+      themeId,
+    } = await req.json().catch(() => ({}));
 
     if (!content) {
       return new Response(JSON.stringify({ error: 'Content is required' }), { status: 400 });
@@ -391,7 +452,8 @@ export async function POST(req: Request) {
       const buffer = await generatePptxBuffer(title, content, themeId);
       return new Response(new Uint8Array(buffer), {
         headers: {
-          'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          'Content-Type':
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
           'Content-Disposition': `attachment; filename="${encodeURIComponent(title)}.pptx"`,
         },
       });
@@ -404,8 +466,10 @@ export async function POST(req: Request) {
         'Content-Disposition': `attachment; filename="${encodeURIComponent(title)}.docx"`,
       },
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Export-Document Error]:', err);
-    return new Response(JSON.stringify({ error: err?.message || 'Export failed' }), { status: 500 });
+    return new Response(JSON.stringify({ error: err?.message || 'Export failed' }), {
+      status: 500,
+    });
   }
 }

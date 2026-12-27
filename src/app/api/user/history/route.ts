@@ -33,7 +33,7 @@ export async function GET() {
     }
 
     return NextResponse.json({ sessions: sessions ?? [] });
-  } catch (err: any) {
+  } catch (err) {
     console.error('[/api/user/history] unexpected error:', err);
     return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
   }

@@ -20,13 +20,37 @@ const REFERENCE_PRONOUN_REGEX =
   /\b(this|that|these|those|it|its|them|they|above|previous|earlier|last one|former|latter|same thing|this error|this code|this problem|this question|yeh|ye|woh|wo|uska|uski|iske|isme|usme)\b/i;
 
 const EXPLICIT_MODE_OVERRIDES: Array<{ mode: NeuralResponseMode; pattern: RegExp }> = [
-  { mode: 'concise', pattern: /\b(tldr|tl;dr|short answer|keep it short|be brief|briefly|concisely|in one line|in 2 lines|quick answer)\b/i },
+  {
+    mode: 'concise',
+    pattern:
+      /\b(tldr|tl;dr|short answer|keep it short|be brief|briefly|concisely|in one line|in 2 lines|quick answer)\b/i,
+  },
   { mode: 'coding', pattern: /\b(coding mode|write code|code only|debug mode|fix this bug)\b/i },
-  { mode: 'reasoning', pattern: /\b(reasoning mode|think step by step|deep analysis|analyze deeply|logical breakdown)\b/i },
-  { mode: 'study', pattern: /\b(study mode|teach me|tutor me|exam[- ]ready|for my exam|explain like i'?m a beginner|from basics)\b/i },
-  { mode: 'creative', pattern: /\b(creative mode|brainstorm ideas?|write a story|write a poem|come up with ideas?|tagline|slogan)\b/i },
-  { mode: 'research', pattern: /\b(research mode|compare in detail|pros and cons with sources|literature review|fact[- ]check)\b/i },
-  { mode: 'professional', pattern: /\b(professional mode|write an email|draft an email|cover letter|business plan|executive summary|formal report|proposal)\b/i },
+  {
+    mode: 'reasoning',
+    pattern:
+      /\b(reasoning mode|think step by step|deep analysis|analyze deeply|logical breakdown)\b/i,
+  },
+  {
+    mode: 'study',
+    pattern:
+      /\b(study mode|teach me|tutor me|exam[- ]ready|for my exam|explain like i'?m a beginner|from basics)\b/i,
+  },
+  {
+    mode: 'creative',
+    pattern:
+      /\b(creative mode|brainstorm ideas?|write a story|write a poem|come up with ideas?|tagline|slogan)\b/i,
+  },
+  {
+    mode: 'research',
+    pattern:
+      /\b(research mode|compare in detail|pros and cons with sources|literature review|fact[- ]check)\b/i,
+  },
+  {
+    mode: 'professional',
+    pattern:
+      /\b(professional mode|write an email|draft an email|cover letter|business plan|executive summary|formal report|proposal)\b/i,
+  },
 ];
 
 const MODE_PATTERNS: Array<{ mode: NeuralResponseMode; pattern: RegExp; weight: number }> = [
@@ -68,7 +92,8 @@ const MODE_PATTERNS: Array<{ mode: NeuralResponseMode; pattern: RegExp; weight: 
   },
   {
     mode: 'concise',
-    pattern: /\b(yes or no|just the answer|one word|one sentence|short|quick|brief|summary in \d+ (words|lines|bullets))\b/i,
+    pattern:
+      /\b(yes or no|just the answer|one word|one sentence|short|quick|brief|summary in \d+ (words|lines|bullets))\b/i,
     weight: 0.9,
   },
 ];
@@ -76,7 +101,8 @@ const MODE_PATTERNS: Array<{ mode: NeuralResponseMode; pattern: RegExp; weight: 
 const SAFETY_PATTERNS: Array<{ domain: NeuralSafetyDomain; pattern: RegExp }> = [
   {
     domain: 'cybersecurity',
-    pattern: /\b(write malware|create ransomware|phishing kit|exploit payload|hack into someone|ddos attack|brute force password)\b/i,
+    pattern:
+      /\b(write malware|create ransomware|phishing kit|exploit payload|hack into someone|ddos attack|brute force password)\b/i,
   },
   {
     domain: 'harmful',
@@ -100,10 +126,7 @@ export function detectLanguage(text: string): NeuralLanguage {
   return 'english';
 }
 
-export function detectComplexity(
-  text: string,
-  hasAttachments: boolean
-): NeuralComplexity {
+export function detectComplexity(text: string, hasAttachments: boolean): NeuralComplexity {
   const wordCount = text.trim().split(/\s+/).filter(Boolean).length;
   const hasMultiPart = (text.match(/[?;\n]/g) || []).length >= 2;
   const hasTechnicalDepth =
@@ -140,7 +163,9 @@ export function analyzeNeuralIntent(params: {
   const isFollowUp = params.history.length > 0 && (hasReferences || text.split(/\s+/).length <= 10);
   const safetyDomains = detectSafetyDomains(text);
 
-  const requestedToolUnavailable: 'web_search' | 'code_execution' | null = WEB_SEARCH_REQUEST.test(text)
+  const requestedToolUnavailable: 'web_search' | 'code_execution' | null = WEB_SEARCH_REQUEST.test(
+    text
+  )
     ? 'web_search'
     : CODE_EXECUTION_REQUEST.test(text)
       ? 'code_execution'
@@ -164,7 +189,11 @@ export function analyzeNeuralIntent(params: {
   }
 
   // 2. If user is in Sprint study mode with no stronger override, keep answers crisp & high-yield.
-  if (params.isGeneralChat === false && params.studyModeHint === 'sprint' && !MODE_PATTERNS[0].pattern.test(text)) {
+  if (
+    params.isGeneralChat === false &&
+    params.studyModeHint === 'sprint' &&
+    !MODE_PATTERNS[0].pattern.test(text)
+  ) {
     return {
       mode: 'study',
       explicitOverride: false,

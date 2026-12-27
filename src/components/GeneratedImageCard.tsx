@@ -1,4 +1,5 @@
 'use client';
+import NextImage from 'next/image';
 
 import React, { useEffect } from 'react';
 import { Download, Maximize2, RefreshCw, X, KeyRound, ChevronDown, Sparkles } from 'lucide-react';
@@ -88,7 +89,9 @@ export default function GeneratedImageCard({
 
     return (
       <div className="my-2 w-full max-w-md">
-        <div className={`relative flex w-full items-center justify-center overflow-hidden rounded-[38px] border-[8px] border-slate-300 bg-[#030916] p-1.5 shadow-[0_12px_48px_rgba(0,90,255,0.12)] ${aspectClass}`}>
+        <div
+          className={`relative flex w-full items-center justify-center overflow-hidden rounded-[38px] border-[8px] border-slate-300 bg-[#030916] p-1.5 shadow-[0_12px_48px_rgba(0,90,255,0.12)] ${aspectClass}`}
+        >
           <BlueDotMatrix />
         </div>
         <div className="sr-only" role="status" aria-live="polite">
@@ -126,7 +129,13 @@ export default function GeneratedImageCard({
           {onRegenerate && (
             <Button
               type="button"
-              onClick={() => onRegenerate(image.id, image.enhancedPrompt || image.prompt, Boolean(image.enhancedPrompt))}
+              onClick={() =>
+                onRegenerate(
+                  image.id,
+                  image.enhancedPrompt || image.prompt,
+                  Boolean(image.enhancedPrompt)
+                )
+              }
               variant="outline"
               size="sm"
               className="h-9 border-red-500/30 px-3 text-xs text-red-500 hover:bg-red-500/10 dark:text-red-300"
@@ -144,7 +153,10 @@ export default function GeneratedImageCard({
   return (
     <>
       <div className="relative group rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 max-w-md my-2 shadow-sm">
-        <img
+        <NextImage
+          unoptimized
+          width={64}
+          height={64}
           src={image.url}
           alt={image.prompt}
           className="generated-image-reveal w-full h-auto object-cover block cursor-zoom-in"
@@ -174,7 +186,13 @@ export default function GeneratedImageCard({
           {onRegenerate && (
             <button
               type="button"
-              onClick={() => onRegenerate(image.id, image.enhancedPrompt || image.prompt, Boolean(image.enhancedPrompt))}
+              onClick={() =>
+                onRegenerate(
+                  image.id,
+                  image.enhancedPrompt || image.prompt,
+                  Boolean(image.enhancedPrompt)
+                )
+              }
               title="Regenerate image"
               aria-label="Regenerate image"
               className="h-8 w-8 rounded-full flex items-center justify-center bg-white/15 backdrop-blur-sm text-white hover:bg-white/30 transition-colors cursor-pointer"
@@ -197,12 +215,21 @@ export default function GeneratedImageCard({
             aria-expanded={enhancedPromptOpen}
             className="flex min-h-10 w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800/70"
           >
-            <span className="flex items-center gap-2"><Sparkles size={14} className="text-blue-500" /> AI Enhanced Prompt</span>
-            <ChevronDown size={14} className={enhancedPromptOpen ? 'transition-transform rotate-180' : 'transition-transform'} />
+            <span className="flex items-center gap-2">
+              <Sparkles size={14} className="text-blue-500" /> AI Enhanced Prompt
+            </span>
+            <ChevronDown
+              size={14}
+              className={
+                enhancedPromptOpen ? 'transition-transform rotate-180' : 'transition-transform'
+              }
+            />
           </button>
           {enhancedPromptOpen && (
             <div className="space-y-2 border-t border-zinc-200 p-3 dark:border-zinc-800">
-              <label htmlFor={'enhanced-prompt-' + image.id} className="sr-only">Edit enhanced image prompt</label>
+              <label htmlFor={'enhanced-prompt-' + image.id} className="sr-only">
+                Edit enhanced image prompt
+              </label>
               <textarea
                 id={'enhanced-prompt-' + image.id}
                 value={promptDraft}
@@ -243,7 +270,10 @@ export default function GeneratedImageCard({
             className="max-w-4xl w-full max-h-[85vh] overflow-auto flex flex-col items-center gap-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <img
+            <NextImage
+              unoptimized
+              width={64}
+              height={64}
               src={image.url}
               alt={image.prompt}
               className="max-w-full max-h-[70vh] w-auto h-auto object-contain rounded-xl shadow-2xl"

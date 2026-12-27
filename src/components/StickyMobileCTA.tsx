@@ -1,8 +1,7 @@
 'use client';
 
-import React from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { Sparkles, Zap, ArrowRight } from 'lucide-react';
+import { Sparkles, ArrowRight } from 'lucide-react';
 import { trackEvent } from '@/lib/analytics';
 import { Button } from '@/components/ui/button';
 

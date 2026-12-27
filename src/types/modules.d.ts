@@ -1,9 +1,4 @@
 declare module 'mammoth' {
-  const content: any;
-  export = content;
-}
-
-declare module 'pdf-parse' {
-  const content: any;
-  export = content;
+  export function extractRawText(options: { buffer: Buffer }): Promise<{ value: string }>;
+  export function convertToMarkdown(options: { buffer: Buffer }): Promise<{ value: string }>;
 }

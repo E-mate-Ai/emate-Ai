@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
         isFallback: true,
       });
     }
-  } catch (err: any) {
+  } catch (err) {
     return NextResponse.json({ error: err.message || 'Internal error' }, { status: 500 });
   }
 }

@@ -10,6 +10,7 @@ export interface LibraryItem {
   content?: string;
   mimeType?: string;
   fileName?: string;
+  storedFile?: import('./study-agent/fileStore').SavedFile;
   source: 'emate';
 }
 
@@ -71,8 +72,11 @@ export function removeLibraryItem(id: string): LibraryItem[] {
   if (typeof window === 'undefined') return [];
 
   try {
-    const next = getLibraryItems().filter((entry) => entry.id !== id);
+    const items = getLibraryItems();
+    const next = items.filter((entry) => entry.id !== id);
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    if (items.find((item) => item.id === id)?.storedFile)
+      void import('./study-agent/fileStore').then((s) => s.removeFile(id)).catch(() => undefined);
     window.dispatchEvent(new CustomEvent('nk-library-change', { detail: { id } }));
     return next;
   } catch {

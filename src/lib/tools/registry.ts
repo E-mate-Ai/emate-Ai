@@ -24,7 +24,7 @@ class ToolRegistry {
   }
 
   /** Retrieve a tool by name */
-  public get<TInput = any, TOutput = any>(name: string): Tool<TInput, TOutput> | undefined {
+  public get<TInput = unknown, TOutput = unknown>(name: string): Tool<TInput, TOutput> | undefined {
     return this.tools.get(name) as Tool<TInput, TOutput> | undefined;
   }
 
@@ -34,7 +34,7 @@ class ToolRegistry {
   }
 
   /** List all registered tools and their metadata */
-  public list(): Array<{ name: string; description: string; inputSchema?: any }> {
+  public list(): Array<{ name: string; description: string; inputSchema?: unknown }> {
     return Array.from(this.tools.values()).map((t) => ({
       name: t.name,
       description: t.description,
@@ -43,7 +43,7 @@ class ToolRegistry {
   }
 
   /** Execute a registered tool by name with error handling & telemetry */
-  public async execute<TInput = any, TOutput = any>(
+  public async execute<TInput = unknown, TOutput = unknown>(
     name: string,
     input: TInput
   ): Promise<ToolExecutionResult<TOutput>> {
@@ -67,7 +67,7 @@ class ToolRegistry {
         data,
         executionTimeMs: Date.now() - start,
       };
-    } catch (err: any) {
+    } catch (err) {
       console.error(`[ToolRegistry] Error executing tool "${name}":`, err);
       return {
         toolName: name,

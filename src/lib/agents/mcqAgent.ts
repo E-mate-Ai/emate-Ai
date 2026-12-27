@@ -20,7 +20,7 @@ export function generateCurriculumQuizFallback(
   subject: string,
   unit?: string,
   count: number = 5,
-  difficulty: string = 'medium'
+  _difficulty: string = 'medium'
 ): MCQQuiz {
   const cleanSubject = (subject || 'General Study').trim();
   const cleanUnit = (unit || cleanSubject).trim();
@@ -33,7 +33,8 @@ export function generateCurriculumQuizFallback(
     questions.push(
       {
         id: `q_nlp_1_${Date.now()}`,
-        question: 'Which of the following is NOT typically considered a basic text preprocessing step in NLP pipelines?',
+        question:
+          'Which of the following is NOT typically considered a basic text preprocessing step in NLP pipelines?',
         options: [
           'Tokenization',
           'Stop-word removal',
@@ -42,11 +43,13 @@ export function generateCurriculumQuizFallback(
         ],
         correctAnswer: 2,
         topicTag: 'Text Preprocessing',
-        explanation: '⭐ Word embeddings (like Word2Vec, GloVe) are vector representation models used downstream, whereas tokenization, stop-word removal, and stemming are initial text cleaning/preprocessing steps.',
+        explanation:
+          '⭐ Word embeddings (like Word2Vec, GloVe) are vector representation models used downstream, whereas tokenization, stop-word removal, and stemming are initial text cleaning/preprocessing steps.',
       },
       {
         id: `q_nlp_2_${Date.now()}`,
-        question: 'What is the primary advantage of Byte Pair Encoding (BPE) tokenization over traditional word-level tokenization?',
+        question:
+          'What is the primary advantage of Byte Pair Encoding (BPE) tokenization over traditional word-level tokenization?',
         options: [
           'It eliminates the need for any vocabulary table',
           'It handles out-of-vocabulary (OOV) and rare words by decomposing them into frequent subwords',
@@ -55,11 +58,13 @@ export function generateCurriculumQuizFallback(
         ],
         correctAnswer: 1,
         topicTag: 'Tokenization',
-        explanation: '⭐ BPE balances word-level meaning with character-level coverage, solving the out-of-vocabulary (OOV) problem without creating an unmanageably huge vocabulary.',
+        explanation:
+          '⭐ BPE balances word-level meaning with character-level coverage, solving the out-of-vocabulary (OOV) problem without creating an unmanageably huge vocabulary.',
       },
       {
         id: `q_nlp_3_${Date.now()}`,
-        question: 'In the Transformer architecture, what is the core purpose of Positional Encoding in the input embeddings?',
+        question:
+          'In the Transformer architecture, what is the core purpose of Positional Encoding in the input embeddings?',
         options: [
           'To prevent gradient vanishing during backpropagation',
           'To provide token order and sequence position information since self-attention is permutation-invariant',
@@ -68,11 +73,13 @@ export function generateCurriculumQuizFallback(
         ],
         correctAnswer: 1,
         topicTag: 'Transformer Architecture',
-        explanation: '⭐ Because the self-attention mechanism processes all tokens concurrently without inherent sequential order, positional encodings must be added so the model knows the position of each word.',
+        explanation:
+          '⭐ Because the self-attention mechanism processes all tokens concurrently without inherent sequential order, positional encodings must be added so the model knows the position of each word.',
       },
       {
         id: `q_nlp_4_${Date.now()}`,
-        question: 'Which metric is most commonly used to evaluate the fluency and n-gram overlap of machine translation outputs against human references?',
+        question:
+          'Which metric is most commonly used to evaluate the fluency and n-gram overlap of machine translation outputs against human references?',
         options: [
           'BLEU (Bilingual Evaluation Understudy)',
           'Perplexity (PPL)',
@@ -81,7 +88,8 @@ export function generateCurriculumQuizFallback(
         ],
         correctAnswer: 0,
         topicTag: 'Evaluation Metrics',
-        explanation: '⭐ BLEU measures the geometric mean of modified n-gram precisions multiplied by a brevity penalty to evaluate machine translation against reference human translations.',
+        explanation:
+          '⭐ BLEU measures the geometric mean of modified n-gram precisions multiplied by a brevity penalty to evaluate machine translation against reference human translations.',
       },
       {
         id: `q_nlp_5_${Date.now()}`,
@@ -94,7 +102,8 @@ export function generateCurriculumQuizFallback(
         ],
         correctAnswer: 1,
         topicTag: 'Morphological Analysis',
-        explanation: '⭐ Stemmers (e.g., Porter) use simple heuristic suffix removal which often produces non-dictionary words (e.g. "studi"), while lemmatization relies on WordNet dictionaries to return valid base forms (e.g. "study").',
+        explanation:
+          '⭐ Stemmers (e.g., Porter) use simple heuristic suffix removal which often produces non-dictionary words (e.g. "studi"), while lemmatization relies on WordNet dictionaries to return valid base forms (e.g. "study").',
       }
     );
   } else if (lower.includes('machine learning') || lower.includes('ml') || lower.includes('ai')) {
@@ -110,11 +119,13 @@ export function generateCurriculumQuizFallback(
         ],
         correctAnswer: 1,
         topicTag: 'Model Generalization',
-        explanation: '⭐ Overfitting occurs when a model memorizes the training data including noise (low train error) but fails to generalize to unseen test/validation data.',
+        explanation:
+          '⭐ Overfitting occurs when a model memorizes the training data including noise (low train error) but fails to generalize to unseen test/validation data.',
       },
       {
         id: `q_ml_2_${Date.now()}`,
-        question: 'How does L1 regularization (Lasso) fundamentally differ from L2 regularization (Ridge) in feature selection?',
+        question:
+          'How does L1 regularization (Lasso) fundamentally differ from L2 regularization (Ridge) in feature selection?',
         options: [
           'L1 drives less important feature weights exactly to zero, producing sparse models',
           'L2 drives all weights to zero, whereas L1 penalizes large weights proportionally',
@@ -123,11 +134,13 @@ export function generateCurriculumQuizFallback(
         ],
         correctAnswer: 0,
         topicTag: 'Regularization',
-        explanation: '⭐ L1 regularization adds the absolute sum of weights (|w|), creating sharp diamond corners in parameter space that force irrelevant feature weights to exactly 0 (sparsity).',
+        explanation:
+          '⭐ L1 regularization adds the absolute sum of weights (|w|), creating sharp diamond corners in parameter space that force irrelevant feature weights to exactly 0 (sparsity).',
       },
       {
         id: `q_ml_3_${Date.now()}`,
-        question: 'In a binary classification setting with extreme class imbalance (e.g., 99% negative, 1% positive), which evaluation metric is most misleading?',
+        question:
+          'In a binary classification setting with extreme class imbalance (e.g., 99% negative, 1% positive), which evaluation metric is most misleading?',
         options: [
           'F1-Score',
           'Raw Accuracy',
@@ -136,7 +149,8 @@ export function generateCurriculumQuizFallback(
         ],
         correctAnswer: 1,
         topicTag: 'Evaluation Metrics',
-        explanation: '⭐ In imbalanced datasets, a trivial model that always predicts the majority class gets 99% Raw Accuracy while failing completely to detect any minority positive cases.',
+        explanation:
+          '⭐ In imbalanced datasets, a trivial model that always predicts the majority class gets 99% Raw Accuracy while failing completely to detect any minority positive cases.',
       },
       {
         id: `q_ml_4_${Date.now()}`,
@@ -149,11 +163,13 @@ export function generateCurriculumQuizFallback(
         ],
         correctAnswer: 1,
         topicTag: 'Training Methodology',
-        explanation: '⭐ The validation set is used for hyperparameter tuning and model selection (early stopping), keeping the test set completely pristine for final unbiased evaluation.',
+        explanation:
+          '⭐ The validation set is used for hyperparameter tuning and model selection (early stopping), keeping the test set completely pristine for final unbiased evaluation.',
       },
       {
         id: `q_ml_5_${Date.now()}`,
-        question: 'What problem does the Vanishing Gradient problem primarily cause in deep feedforward neural networks?',
+        question:
+          'What problem does the Vanishing Gradient problem primarily cause in deep feedforward neural networks?',
         options: [
           'Weights in early layers receive virtually zero gradient updates, stalling training',
           'Weights oscillate wildly and diverge toward infinity',
@@ -162,7 +178,8 @@ export function generateCurriculumQuizFallback(
         ],
         correctAnswer: 0,
         topicTag: 'Deep Learning',
-        explanation: '⭐ In deep networks with saturating activations (like sigmoid), repeated chain rule multiplications of small derivatives cause gradients in early layers to shrink exponentially toward zero.',
+        explanation:
+          '⭐ In deep networks with saturating activations (like sigmoid), repeated chain rule multiplications of small derivatives cause gradients in early layers to shrink exponentially toward zero.',
       }
     );
   }
@@ -263,7 +280,10 @@ export function generateCurriculumQuizFallback(
 function parseRawJson(raw: string): unknown {
   if (!raw || !raw.trim()) return null;
 
-  let cleaned = raw.replace(/```(?:json)?\s*\n?/gi, '').replace(/```\s*$/gm, '').trim();
+  const cleaned = raw
+    .replace(/```(?:json)?\s*\n?/gi, '')
+    .replace(/```\s*$/gm, '')
+    .trim();
 
   // Try direct parse first
   try {
@@ -287,7 +307,9 @@ function parseRawJson(raw: string): unknown {
     try {
       const slice = cleaned.slice(arrayStart, arrayEnd + 1).replace(/,\s*([}\]])/g, '$1');
       return JSON.parse(slice);
-    } catch {}
+    } catch {
+      /* Optional operation, continue on failure. */
+    }
   }
 
   // Find JSON Object { ... }
@@ -297,19 +319,23 @@ function parseRawJson(raw: string): unknown {
     try {
       const slice = cleaned.slice(objStart, objEnd + 1).replace(/,\s*([}\]])/g, '$1');
       return JSON.parse(slice);
-    } catch {}
+    } catch {
+      /* Optional operation, continue on failure. */
+    }
   }
 
   return null;
 }
 
-function extractContentText(response: any): string {
+function extractContentText(response: {
+  choices?: { message?: { content?: string | { text?: string } | { text?: string }[] } }[];
+}): string {
   const content = response?.choices?.[0]?.message?.content;
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) {
     return content
-      .filter((part: any) => part && typeof part.text === 'string')
-      .map((part: any) => part.text)
+      .filter((part) => part && typeof part.text === 'string')
+      .map((part) => part.text)
       .join('');
   }
   if (content && typeof content === 'object' && typeof content.text === 'string') {
@@ -365,20 +391,20 @@ export async function generateQuiz(
           setTimeout(() => reject(new Error('Model quiz generation timed out')), 12000)
         );
 
-        const response = (await Promise.race([
+        const response = await Promise.race([
           openRouterCompletion(apiKey, {
             model,
             fallbackModels: [],
             messages: [
               { role: 'system', content: systemPrompt },
-              { role: 'user', content: userMessage },
+              { role: 'user' as const, content: userMessage },
             ],
             temperature: 0.3,
             max_tokens: 2500,
             extraBody: { reasoning: { exclude: true } },
           }),
           timeoutPromise,
-        ])) as any;
+        ]);
 
         const rawText = extractContentText(response);
         const parsed = parseRawJson(rawText);
@@ -391,13 +417,15 @@ export async function generateQuiz(
             return validation.data;
           }
         }
-      } catch (error: any) {
+      } catch (error) {
         console.warn(`[mcqAgent] Model ${model} failed, trying next:`, error?.message);
       }
     }
   }
 
   // Reliable curriculum fallback: ensures student NEVER gets an error or fails to receive their interactive quiz!
-  console.info(`[mcqAgent] Providing curriculum-aligned interactive quiz for ${promptSubject} - ${promptUnit}`);
+  console.info(
+    `[mcqAgent] Providing curriculum-aligned interactive quiz for ${promptSubject} - ${promptUnit}`
+  );
   return generateCurriculumQuizFallback(promptSubject, promptUnit, count, difficulty);
 }

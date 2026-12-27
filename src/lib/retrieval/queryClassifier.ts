@@ -43,7 +43,7 @@ export function classifyQueryIntent(query: string): QueryClassificationResult {
         confidence: 0.9,
         reason: 'matched_specific_detail_pattern',
       };
-      logClassification(query, result);
+      logClassification(result);
       return result;
     }
   }
@@ -56,7 +56,7 @@ export function classifyQueryIntent(query: string): QueryClassificationResult {
         confidence: 0.95,
         reason: 'matched_broad_summary_pattern',
       };
-      logClassification(query, result);
+      logClassification(result);
       return result;
     }
   }
@@ -68,7 +68,7 @@ export function classifyQueryIntent(query: string): QueryClassificationResult {
       confidence: 1.0,
       reason: 'exact_overview_keyword',
     };
-    logClassification(query, result);
+    logClassification(result);
     return result;
   }
 
@@ -78,13 +78,14 @@ export function classifyQueryIntent(query: string): QueryClassificationResult {
     confidence: 0.85,
     reason: 'default_factual_search',
   };
-  logClassification(query, defaultResult);
+  logClassification(defaultResult);
   return defaultResult;
 }
 
-function logClassification(query: string, result: QueryClassificationResult) {
-  const icon = result.intent === 'BROAD_SUMMARY' ? '📑 [BROAD SUMMARY PATH]' : '🔍 [FINE-GRAINED CHUNKS]';
-  console.log(
-    `[Query Intent] ${icon} Query: "${query.slice(0, 60)}" | Intent: ${result.intent} | Reason: ${result.reason} (Confidence: ${result.confidence})`
+function logClassification(result: QueryClassificationResult) {
+  const icon =
+    result.intent === 'BROAD_SUMMARY' ? '📑 [BROAD SUMMARY PATH]' : '🔍 [FINE-GRAINED CHUNKS]';
+  console.info(
+    `[Query Intent] ${icon} Intent: ${result.intent} | Reason: ${result.reason} (Confidence: ${result.confidence})`
   );
 }

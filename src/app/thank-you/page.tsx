@@ -2,7 +2,16 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
-import { CheckCircle2, Sparkles, ArrowRight, BookOpen, ShieldCheck, Mail, Phone, MapPin } from 'lucide-react';
+import {
+  CheckCircle2,
+  Sparkles,
+  ArrowRight,
+  BookOpen,
+  ShieldCheck,
+  Mail,
+  Phone,
+  MapPin,
+} from 'lucide-react';
 
 export const metadata: Metadata = {
   title: 'Thank You',
@@ -58,7 +67,8 @@ export default function ThankYouPage() {
         </h1>
 
         <p className="text-base sm:text-lg text-zinc-600 dark:text-zinc-400 max-w-xl mx-auto leading-relaxed mb-8">
-          Your AI study workspace is configured and ready. Start uploading notes, generating high-yield flashcards, or practicing active recall quizzes immediately.
+          Your AI study workspace is configured and ready. Start uploading notes, generating
+          high-yield flashcards, or practicing active recall quizzes immediately.
         </p>
 
         {/* Primary Action Buttons */}
@@ -108,20 +118,29 @@ export default function ThankYouPage() {
 
         {/* Support & Registered Contact Info */}
         <div className="w-full p-6 rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs text-zinc-600 dark:text-zinc-400 text-left">
-          <h4 className="font-bold text-sm text-zinc-900 dark:text-white mb-2">Need any assistance?</h4>
+          <h4 className="font-bold text-sm text-zinc-900 dark:text-white mb-2">
+            Need any assistance?
+          </h4>
           <p className="mb-4">
-            Our engineering and student support team is here to assist with account access, billing receipts, or university integrations.
+            Our engineering and student support team is here to assist with account access, billing
+            receipts, or university integrations.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-800/80">
             <div className="flex items-center gap-2">
               <Mail size={15} className="text-blue-600 dark:text-blue-400 shrink-0" />
-              <a href="mailto:support@emate.live" className="hover:underline font-medium text-zinc-800 dark:text-zinc-200">
+              <a
+                href="mailto:support@emate.live"
+                className="hover:underline font-medium text-zinc-800 dark:text-zinc-200"
+              >
                 support@emate.live
               </a>
             </div>
             <div className="flex items-center gap-2">
               <Phone size={15} className="text-blue-600 dark:text-blue-400 shrink-0" />
-              <a href="tel:+918860911070" className="hover:underline font-medium text-zinc-800 dark:text-zinc-200">
+              <a
+                href="tel:+918860911070"
+                className="hover:underline font-medium text-zinc-800 dark:text-zinc-200"
+              >
                 +91 8860911070
               </a>
             </div>

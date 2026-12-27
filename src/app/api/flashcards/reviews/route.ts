@@ -47,7 +47,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: true, isGuest: false });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[/api/flashcards/reviews] Unexpected error:', error);
     return NextResponse.json({ error: error?.message || 'Server error' }, { status: 500 });
   }

@@ -29,7 +29,7 @@ function popupHtml(payload: { connected: boolean; error?: string }): NextRespons
 <body style="font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#0f172a;color:#f8fafc;text-align:center;padding:24px;">
   <div>
     <h2 style="margin:0 0 8px;">${payload.connected ? 'Google Drive connected' : 'Connection cancelled'}</h2>
-    <p style="margin:0;color:#94a3b8;font-size:14px;">${payload.connected ? 'You can close this window. Saving your document now…' : (payload.error || 'Please try connecting again.')}</p>
+    <p style="margin:0;color:#94a3b8;font-size:14px;">${payload.connected ? 'You can close this window. Saving your document now…' : payload.error || 'Please try connecting again.'}</p>
   </div>
   <script>
     try {
@@ -89,7 +89,10 @@ export async function GET(request: NextRequest) {
     });
 
     if (!tokenRes.ok) {
-      return popupHtml({ connected: false, error: 'Could not exchange Google authorization code.' });
+      return popupHtml({
+        connected: false,
+        error: 'Could not exchange Google authorization code.',
+      });
     }
 
     const tokenData = (await tokenRes.json()) as {

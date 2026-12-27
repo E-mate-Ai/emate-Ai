@@ -15,7 +15,10 @@ export async function POST(req: Request) {
     const body: FlashcardGenerationRequest = await req.json().catch(() => ({ topic: '' }));
 
     if (!body.topic || typeof body.topic !== 'string' || !body.topic.trim()) {
-      return NextResponse.json({ error: 'A study topic is required to generate flashcards.' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'A study topic is required to generate flashcards.' },
+        { status: 400 }
+      );
     }
 
     const cookieHeader = req.headers.get('cookie');
@@ -24,7 +27,9 @@ export async function POST(req: Request) {
     const userCookieKey = getCookie(cookieHeader, 'user_openrouter_key');
 
     const apiKey =
-      (typeof body.userApiKey === 'string' && body.userApiKey.trim() ? body.userApiKey.trim() : undefined) ||
+      (typeof body.userApiKey === 'string' && body.userApiKey.trim()
+        ? body.userApiKey.trim()
+        : undefined) ||
       authKey ||
       userCookieKey ||
       process.env.OPENROUTER_SERVER_FREE_KEY ||
@@ -32,7 +37,10 @@ export async function POST(req: Request) {
 
     if (!apiKey || apiKey === 'your-openrouter-api-key-here') {
       return NextResponse.json(
-        { error: 'OpenRouter API key is missing. Please connect your OpenRouter account or configure server keys.' },
+        {
+          error:
+            'OpenRouter API key is missing. Please connect your OpenRouter account or configure server keys.',
+        },
         { status: 401 }
       );
     }
@@ -40,7 +48,7 @@ export async function POST(req: Request) {
     const deck = await generateFlashcardDeck(apiKey, body);
 
     return NextResponse.json({ deck }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[/api/flashcards/generate] Error:', error);
     return NextResponse.json(
       { error: error?.message || 'Failed to generate flashcards. Please try again.' },

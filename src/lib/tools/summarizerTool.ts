@@ -1,8 +1,5 @@
 import type { Tool } from './types';
-import {
-  generateDocumentSummary,
-  type DocumentSummaryResult,
-} from '@/lib/ingestion/summarizer';
+import { generateDocumentSummary, type DocumentSummaryResult } from '@/lib/ingestion/summarizer';
 import type { ParsedDocument } from '@/lib/ingestion/documentParser';
 import type { DocumentChunk } from '@/lib/ingestion/chunker';
 

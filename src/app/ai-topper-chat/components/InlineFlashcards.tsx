@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import type { FlashcardDeck, Flashcard, RecallRating } from '@/lib/flashcards/types';
 import { recordCardRating, getDeckProgress, toggleBookmarkCard } from '@/lib/flashcards/storage';
 import { useAppTheme } from '@/hooks/useAppTheme';
@@ -15,10 +15,6 @@ import {
   Layers,
   Sparkles,
   ExternalLink,
-  CheckCircle2,
-  AlertCircle,
-  HelpCircle,
-  Flame,
   Maximize2,
   Info,
 } from 'lucide-react';
@@ -127,7 +123,9 @@ export default function InlineFlashcards({ deck }: InlineFlashcardsProps) {
   return (
     <div
       className={`mx-auto my-3 w-full max-w-2xl rounded-2xl border p-4 sm:p-5 shadow-sm transition-colors ${
-        isDark ? 'border-zinc-800 bg-[#121214] text-zinc-100' : 'border-zinc-200 bg-white text-zinc-900'
+        isDark
+          ? 'border-zinc-800 bg-[#121214] text-zinc-100'
+          : 'border-zinc-200 bg-white text-zinc-900'
       }`}
     >
       {/* ── Header ── */}
@@ -318,7 +316,10 @@ export default function InlineFlashcards({ deck }: InlineFlashcardsProps) {
             </div>
 
             {/* Recall Rating Controls */}
-            <div className="mt-3 pt-2.5 border-t border-zinc-100 dark:border-zinc-800" onClick={(e) => e.stopPropagation()}>
+            <div
+              className="mt-3 pt-2.5 border-t border-zinc-100 dark:border-zinc-800"
+              onClick={(e) => e.stopPropagation()}
+            >
               <p className="text-[11px] font-medium text-center text-zinc-500 mb-2">
                 Rate your recall
               </p>

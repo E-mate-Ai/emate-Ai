@@ -1,18 +1,10 @@
 'use client';
+import NextImage from 'next/image';
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import DeleteButton from '@/components/ui/DeleteButton';
 import {
-  Cog6ToothIcon as Settings,
-  Squares2X2Icon as LayoutGrid,
-  WalletIcon as Wallet,
-  ShieldCheckIcon as ShieldCheck,
-  KeyIcon as Key,
-  ChatBubbleLeftRightIcon as MessageSquare,
   ComputerDesktopIcon as Monitor,
-  LockClosedIcon as Lock,
-  QuestionMarkCircleIcon as HelpCircle,
-  DocumentTextIcon as FileText,
   ArrowRightOnRectangleIcon as LogOut,
   XMarkIcon as X,
   SunIcon as Sun,
@@ -20,385 +12,91 @@ import {
   ArrowUpRightIcon as ArrowUpRight,
   ChevronRightIcon as ChevronRight,
   CheckIcon as Check,
-  AcademicCapIcon as Compass,
-  BookOpenIcon as BookOpen,
-  TrashIcon as Trash2,
-  PlusIcon as Plus,
   EnvelopeIcon as Mail,
   PhoneIcon as Phone,
-  ComputerDesktopIcon as Laptop,
-  DevicePhoneMobileIcon as Smartphone,
   SparklesIcon as Sparkles,
-  CircleStackIcon as Database,
-  GlobeAltIcon as Globe,
   ArrowTopRightOnSquareIcon as ExternalLink,
-  ShieldExclamationIcon as ShieldAlert,
   CreditCardIcon as CreditCard,
-  BoltIcon as Zap,
   UserIcon as User,
   MagnifyingGlassIcon as Search,
 } from '@heroicons/react/24/outline';
 import { toast } from 'sonner';
-import { applyTheme } from '@/lib/theme';
-import { fetchOpenRouterKeyInfo, type OpenRouterKeyInfo } from '@/lib/openrouter';
-import {
-  getGuestCredits,
-  getUserTokens,
-  getWalletBalance,
-  addWalletBalance,
-  getAutoRechargeEnabled,
-  setAutoRechargeEnabled,
-} from '@/lib/credits';
+import { addWalletBalance, setAutoRechargeEnabled } from '@/lib/credits';
 import { clearChatHistory } from '@/lib/chatHistory';
-import {
-  getNotebook,
-  clearNotebook,
-  deleteNotebookEntry,
-  appendToNotebook,
-  getSubjects,
-  Subject,
-  NotebookEntry,
-} from '@/lib/notebook';
-import { isGuestModeEnabled, clearGuestModeEnabled } from '@/lib/guest-mode';
-import { createClient } from '@/lib/supabase/client';
-import { useRouter } from 'next/navigation';
+import { clearNotebook, deleteNotebookEntry } from '@/lib/notebook';
 import { Button } from '@/components/ui/button';
 import AgentSkillsSettingsPanel from '@/components/AgentSkillsSettingsPanel';
 
-type SettingsTab =
-  | 'general'
-  | 'connectors'
-  | 'wallet'
-  | 'secure_store'
-  | 'permissions'
-  | 'messaging'
-  | 'devices'
-  | 'data_controls'
-  | 'help'
-  | 'legal'
-  | 'context'
-  | 'capabilities'
-  | 'notebook';
-
-interface SettingsPageProps {
-  onBack: () => void;
-}
-
-export default function SettingsPage({ onBack }: SettingsPageProps) {
-  const router = useRouter();
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const [mode, setMode] = useState<'light' | 'dark' | 'system'>('light');
-  const [selectedLanguage, setSelectedLanguage] = useState('English');
-  const [showLanguageMenu, setShowLanguageMenu] = useState(false);
-  const [activeTab, setActiveTab] = useState<SettingsTab>('general');
-  const [settingsSearch, setSettingsSearch] = useState('');
-
-  // Existing e-Mate states preserved
-  const [subjects, setSubjects] = useState<Subject[]>(() => getSubjects());
-  const [selectedSubject, setSelectedSubject] = useState('');
-  const [selectedUnit, setSelectedUnit] = useState('');
-  const [notebookNotes, setNotebookNotes] = useState<NotebookEntry[]>([]);
-  const [newNoteText, setNewNoteText] = useState('');
-  const [isGuest, setIsGuest] = useState(false);
-  const [userId, setUserId] = useState<string | null>(null);
-  const [profileName, setProfileName] = useState('Account');
-  const [profileSubtitle, setProfileSubtitle] = useState('Password, security, personal details');
-  const [avatarUrl, setAvatarUrl] = useState('');
-  const [userEmail, setUserEmail] = useState('');
-  const [profileLoading, setProfileLoading] = useState(true);
-  const [remainingCredits, setRemainingCredits] = useState(50);
-  const [openRouterKey, setOpenRouterKey] = useState('');
-  const [openRouterKeyInfo, setOpenRouterKeyInfo] = useState<OpenRouterKeyInfo | null>(null);
-  const [userTokens, setUserTokensState] = useState(1_000_000_000);
-  const [walletBalance, setWalletBalanceState] = useState(100.0);
-  const [autoRecharge, setAutoRechargeState] = useState(false); // Default OFF per user request
-
-  const [manualKeyInput, setManualKeyInput] = useState('');
-  const [isConnectingOpenRouter, setIsConnectingOpenRouter] = useState(false);
-
-  const deviceProfile = React.useMemo(() => {
-    if (typeof navigator === 'undefined') {
-      return {
-        label: 'Current Device',
-        subtitle: 'Browser · Unknown OS · Active Now',
-        icon: Laptop,
-        kind: 'desktop' as const,
-      };
-    }
-
-    const ua = navigator.userAgent;
-    const platform = navigator.platform || 'Unknown';
-    const maxTouch = navigator.maxTouchPoints || 0;
-    const isMobileDevice = /Mobi|Android|iPhone|iPad|iPod/i.test(ua) || maxTouch > 1;
-    const isMac = /Mac/i.test(ua) || platform === 'MacIntel';
-    const isWindows = /Windows/i.test(ua);
-    const isAndroid = /Android/i.test(ua);
-    const isIOS = /iPhone|iPad|iPod/i.test(ua) || (platform === 'MacIntel' && maxTouch > 1);
-    const isLinux = /Linux/i.test(ua);
-
-    let osName = 'Unknown OS';
-    if (isMac) osName = 'macOS';
-    else if (isWindows) osName = 'Windows';
-    else if (isIOS) osName = 'iOS';
-    else if (isAndroid) osName = 'Android';
-    else if (isLinux) osName = 'Linux';
-
-    let browserName = 'Browser';
-    if (/EdgA?\//i.test(ua) || /EdgiOS\//i.test(ua)) browserName = 'Edge';
-    else if (/OPR\//i.test(ua)) browserName = 'Opera';
-    else if (/Chrome\//i.test(ua)) browserName = 'Chrome';
-    else if (/Firefox\//i.test(ua)) browserName = 'Firefox';
-    else if (/Safari\//i.test(ua)) browserName = 'Safari';
-
-    let label = 'Current Device';
-    let kind: 'desktop' | 'mobile' = 'desktop';
-    if (isMobileDevice) {
-      kind = 'mobile';
-      if (isIOS) label = 'Current iPhone/iPad';
-      else if (isAndroid) label = 'Current Android Device';
-      else label = 'Current Mobile Device';
-    } else if (isMac) {
-      label = 'Current Mac Workstation';
-    } else if (isWindows) {
-      label = 'Current Windows PC';
-    } else if (isLinux) {
-      label = 'Current Linux Device';
-    }
-
-    return {
-      label,
-      subtitle: `${browserName} · ${osName} · Active Now`,
-      icon: isMobileDevice ? Smartphone : Laptop,
-      kind,
-    };
-  }, []);
-
-  const handleOAuthConnect = () => {
-    const w = 600, h = 700;
-    const left = window.screenX + (window.outerWidth - w) / 2;
-    const top = window.screenY + (window.outerHeight - h) / 2;
-    window.open(
-      '/api/auth/openrouter/connect',
-      'OpenRouter Auth',
-      `width=${w},height=${h},left=${left},top=${top},toolbar=no,menubar=no`
-    );
-    setIsConnectingOpenRouter(true);
-  };
-
-  const handleSaveManualKey = (keyToSave?: string) => {
-    const k = (keyToSave ?? manualKeyInput).trim();
-    if (!k) {
-      toast.error('Please enter an API key');
-      return;
-    }
-    localStorage.setItem('user_openrouter_key', k);
-    const maxAge = 60 * 60 * 24 * 30; // 30 days
-    const secure = typeof location !== 'undefined' && location.protocol === 'https:' ? '; Secure' : '';
-    document.cookie = `user_openrouter_key=${encodeURIComponent(k)}; path=/; max-age=${maxAge}; SameSite=Lax${secure}`;
-    setOpenRouterKey(k);
-    setManualKeyInput('');
-    toast.success('OpenRouter API key saved successfully!');
-    fetchOpenRouterKeyInfo(k).then((info) => {
-      if (info) setOpenRouterKeyInfo(info);
-    });
-  };
-
-  useEffect(() => {
-    const handleMsg = (e: MessageEvent) => {
-      if (e.data?.type === 'OPENROUTER_AUTH_SUCCESS' && e.data.key) {
-        handleSaveManualKey(e.data.key);
-        setIsConnectingOpenRouter(false);
-      }
-    };
-    const handleOpenModal = () => {
-      handleOAuthConnect();
-    };
-    window.addEventListener('message', handleMsg);
-    window.addEventListener('nk-open-openrouter-modal', handleOpenModal);
-    return () => {
-      window.removeEventListener('message', handleMsg);
-      window.removeEventListener('nk-open-openrouter-modal', handleOpenModal);
-    };
-  }, []);
-
-  // Sync real OpenRouter key, trial credits, tokens, and wallet balance
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const key = localStorage.getItem('user_openrouter_key') || '';
-      setRemainingCredits(getGuestCredits());
-      setOpenRouterKey(key);
-      setUserTokensState(getUserTokens());
-      setWalletBalanceState(getWalletBalance());
-      setAutoRechargeState(getAutoRechargeEnabled());
-
-      if (key) {
-        fetchOpenRouterKeyInfo(key).then((info) => {
-          if (info) setOpenRouterKeyInfo(info);
-        });
-      }
-    }
-  }, []);
-
-  // Connectors state
-  const connectors = [
-    {
-      id: 'openrouter',
-      name: 'OpenRouter AI Models',
-      status: openRouterKey ? 'Connected (API Key Active)' : 'Not Connected',
-      desc: 'Access 200+ LLMs & vision models',
-    },
-    {
-      id: 'supabase',
-      name: 'Supabase Vector DB',
-      status: 'Connected',
-      desc: 'Cloud embeddings & document search',
-    },
-    {
-      id: 'google',
-      name: 'Google Search API',
-      status: 'Connected',
-      desc: 'Live web citations & real-time grounding',
-    },
-  ];
-
-  useEffect(() => {
-    const saved = localStorage.getItem('nk-theme') as 'light' | 'dark' | null;
-    const t = saved || 'light';
-    setTheme(t);
-    setMode(t);
-    setSelectedSubject(localStorage.getItem('nk-subject') || '');
-    setSelectedUnit(localStorage.getItem('nk-unit') || '');
-    const savedLang = localStorage.getItem('nk-language');
-    if (savedLang) setSelectedLanguage(savedLang);
-
-    const updateTheme = () => {
-      const t2 = (localStorage.getItem('nk-theme') as 'light' | 'dark') || 'light';
-      setTheme(t2);
-      setMode(t2);
-    };
-    window.addEventListener('storage', updateTheme);
-    return () => window.removeEventListener('storage', updateTheme);
-  }, []);
-
-  useEffect(() => {
-    const handleSubjectsChanged = () => setSubjects(getSubjects());
-    window.addEventListener('nk-subjects-changed', handleSubjectsChanged);
-    return () => window.removeEventListener('nk-subjects-changed', handleSubjectsChanged);
-  }, []);
-
-  useEffect(() => {
-    if (activeTab === 'notebook' && selectedSubject) {
-      setNotebookNotes(getNotebook(selectedSubject).entries);
-    }
-  }, [activeTab, selectedSubject]);
-
-  useEffect(() => {
-    const sync = async () => {
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user) {
-        setUserId(user.id);
-        const fullName =
-          user.user_metadata?.full_name ||
-          user.user_metadata?.name ||
-          user.email?.split('@')[0] ||
-          'User Account';
-        const displayName = String(fullName).trim() || 'User Account';
-        const avatar = user.user_metadata?.avatar_url || user.user_metadata?.picture || '';
-        setIsGuest(false);
-        setProfileName(displayName);
-        setUserEmail(user.email || '');
-        setProfileSubtitle(
-          user.email ? `${user.email} · Password & Security` : 'Password, security, personal details'
-        );
-        setAvatarUrl(avatar);
-        setUserTokensState(getUserTokens(false));
-        setWalletBalanceState(getWalletBalance(false));
-        setProfileLoading(false);
-        return;
-      }
-      setUserId(null);
-      setIsGuest(true);
-      setProfileName('Guest');
-      setProfileSubtitle('Guest mode · Search & Study');
-      setUserTokensState(getUserTokens(true));
-      setWalletBalanceState(getWalletBalance(true));
-      setProfileLoading(false);
-    };
-    sync();
-  }, []);
-
-  const handleSignOut = async () => {
-    clearGuestModeEnabled();
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push('/sign-up-login-screen');
-  };
-
-  const handleThemeChange = (newMode: 'light' | 'dark' | 'system') => {
-    setMode(newMode);
-    let targetTheme: 'light' | 'dark' = 'light';
-    if (newMode === 'system') {
-      targetTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    } else {
-      targetTheme = newMode;
-    }
-    setTheme(targetTheme);
-    localStorage.setItem('nk-theme', targetTheme);
-    applyTheme(targetTheme);
-    window.dispatchEvent(new Event('storage'));
-  };
-
-  const NAV_ITEMS: { id: SettingsTab; label: string; icon: React.ElementType }[] = [
-    { id: 'general', label: 'General', icon: Settings },
-    { id: 'connectors', label: 'Connectors', icon: LayoutGrid },
-    { id: 'wallet', label: 'Wallet', icon: Wallet },
-    { id: 'secure_store', label: 'Secure store', icon: ShieldCheck },
-    { id: 'permissions', label: 'Permissions', icon: Key },
-    { id: 'capabilities', label: 'Capabilities', icon: Sparkles },
-    { id: 'messaging', label: 'Messaging channels', icon: MessageSquare },
-    { id: 'devices', label: 'Devices', icon: Monitor },
-    { id: 'data_controls', label: 'Data controls', icon: Lock },
-    { id: 'help', label: 'Help & support', icon: HelpCircle },
-    { id: 'legal', label: 'Legal info', icon: FileText },
-    { id: 'context', label: 'Study Context', icon: Compass },
-    { id: 'notebook', label: 'My Notebook', icon: BookOpen },
-  ];
-  const filteredNavItems = NAV_ITEMS.filter((item) =>
-    item.label.toLowerCase().includes(settingsSearch.trim().toLowerCase())
-  );
-  const TAB_DESCRIPTIONS: Record<SettingsTab, string> = {
-    general: 'Manage your account, usage, and appearance.',
-    connectors: 'Connect the services that power your AI workspace.',
-    wallet: 'Review your balance and manage how credits are used.',
-    secure_store: 'Manage API keys and credentials connected to e-Mate.',
-    permissions: 'Review access granted to workspace features.',
-    messaging: 'Manage the channels available for e-Mate updates.',
-    devices: 'See the device currently signed in to your account.',
-    data_controls: 'Export or clear data saved in this workspace.',
-    help: 'Get in touch with the e-Mate support team.',
-    legal: 'View product, privacy, and service information.',
-    context: 'Choose the subject e-Mate should use for study answers.',
-    capabilities: 'Choose which AI skills are available for your requests.',
-    notebook: 'Review notes saved from your study sessions.',
-  };
-
+import { useSettings, SettingsPageProps } from './useSettings';
+export default function SettingsPage(props: SettingsPageProps) {
+  const {
+    onBack,
+    router,
+    mode,
+    selectedLanguage,
+    setSelectedLanguage,
+    showLanguageMenu,
+    setShowLanguageMenu,
+    activeTab,
+    setActiveTab,
+    settingsSearch,
+    setSettingsSearch,
+    subjects,
+    selectedSubject,
+    setSelectedSubject,
+    setSelectedUnit,
+    notebookNotes,
+    setNotebookNotes,
+    isGuest,
+    userId,
+    profileName,
+    profileSubtitle,
+    avatarUrl,
+    remainingCredits,
+    openRouterKey,
+    setOpenRouterKey,
+    openRouterKeyInfo,
+    setOpenRouterKeyInfo,
+    userTokens,
+    walletBalance,
+    setWalletBalanceState,
+    autoRecharge,
+    setAutoRechargeState,
+    manualKeyInput,
+    setManualKeyInput,
+    isConnectingOpenRouter,
+    deviceProfile,
+    handleOAuthConnect,
+    handleSaveManualKey,
+    connectors,
+    handleSignOut,
+    handleThemeChange,
+    NAV_ITEMS,
+    filteredNavItems,
+    TAB_DESCRIPTIONS,
+  } = useSettings(props);
   return (
     <div
       className="relative w-[calc(100vw-24px)] sm:w-[min(74vw,1440px)] h-[calc(100dvh-24px)] sm:h-[min(90vh,920px)] max-h-[calc(100dvh-24px)] bg-white dark:bg-[#252525] rounded-[32px] sm:rounded-[52px] shadow-2xl border border-zinc-200 dark:border-[#303030] flex overflow-hidden text-zinc-900 dark:text-zinc-100 font-sans transition-colors duration-150 animate-in zoom-in-95"
       onClick={(e) => e.stopPropagation()}
     >
       {/* ── Left Sidebar Navigation Pane ─────────────────────────────────── */}
-      <nav aria-label="Settings sections" className="w-14 sm:w-[350px] shrink-0 border-r border-zinc-200 dark:border-[#3b3b3b] p-1.5 sm:p-6 flex flex-col justify-between bg-zinc-50/70 dark:bg-[#252525] select-none overflow-y-auto">
+      <nav
+        aria-label="Settings sections"
+        className="w-14 sm:w-[350px] shrink-0 border-r border-zinc-200 dark:border-[#3b3b3b] p-1.5 sm:p-6 flex flex-col justify-between bg-zinc-50/70 dark:bg-[#252525] select-none overflow-y-auto"
+      >
         <div className="space-y-5">
           <h2 className="hidden sm:block text-[22px] font-semibold tracking-tight text-zinc-900 dark:text-white px-2 pt-1">
             Settings
           </h2>
 
           <label className="relative hidden sm:block">
-            <Search width={16} height={16} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+            <Search
+              width={16}
+              height={16}
+              aria-hidden="true"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
+            />
             <input
               value={settingsSearch}
               onChange={(event) => setSettingsSearch(event.target.value)}
@@ -424,14 +122,21 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
                   }`}
                 >
                   <Icon
-                    width={17} height={17}
-                    className={isActive ? 'text-blue-600 dark:text-blue-300' : 'text-zinc-500 dark:text-zinc-400'}
+                    width={17}
+                    height={17}
+                    className={
+                      isActive
+                        ? 'text-blue-600 dark:text-blue-300'
+                        : 'text-zinc-500 dark:text-zinc-400'
+                    }
                   />
                   <span className="hidden sm:block truncate">{label}</span>
                 </button>
               );
             })}
-            {filteredNavItems.length === 0 && <p className="hidden sm:block px-3 py-3 text-xs text-zinc-500">No settings found.</p>}
+            {filteredNavItems.length === 0 && (
+              <p className="hidden sm:block px-3 py-3 text-xs text-zinc-500">No settings found.</p>
+            )}
           </div>
         </div>
 
@@ -443,7 +148,11 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
             title="Log out"
             className="w-full justify-center sm:justify-start text-left px-1 sm:px-3 py-2.5 rounded-xl flex items-center gap-0 sm:gap-3 text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
           >
-            <LogOut width={17} height={17} className="text-zinc-500 dark:text-zinc-400 hover:text-red-500" />
+            <LogOut
+              width={17}
+              height={17}
+              className="text-zinc-500 dark:text-zinc-400 hover:text-red-500"
+            />
             <span className="hidden sm:block">Log out</span>
           </button>
         </div>
@@ -474,13 +183,18 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
         {activeTab === 'general' && (
           <div className="space-y-6">
             {/* User Account Card */}
-            <div
-              className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none flex items-center justify-between transition-all"
-            >
+            <div className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none flex items-center justify-between transition-all">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-zinc-200 dark:bg-[#414141] flex items-center justify-center shrink-0 overflow-hidden text-zinc-700 dark:text-zinc-200">
                   {avatarUrl ? (
-                    <img src={avatarUrl} alt={`${profileName || 'User'} avatar`} className="w-full h-full object-cover" />
+                    <NextImage
+                      unoptimized
+                      width={64}
+                      height={64}
+                      src={avatarUrl}
+                      alt={`${profileName || 'User'} avatar`}
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
                     <User width={20} height={20} />
                   )}
@@ -528,7 +242,9 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
                       {remainingCredits} of 50 searches left
                     </span>
                   </div>
-                  <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400 mb-2">Your search allowance refreshes weekly.</p>
+                  <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400 mb-2">
+                    Your search allowance refreshes weekly.
+                  </p>
                   <div className="w-full h-1.5 bg-zinc-200 dark:bg-[#414141] rounded-full overflow-hidden">
                     <div
                       className="h-full bg-blue-500 rounded-full transition-all duration-300"
@@ -551,8 +267,8 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
                           ? `$${openRouterKeyInfo.usage.toFixed(4)} USD used`
                           : 'Connected'
                         : isGuest
-                        ? '0 tokens'
-                        : `${(userTokens / 1_000_000_000).toFixed(1)}B tokens left`}
+                          ? '0 tokens'
+                          : `${(userTokens / 1_000_000_000).toFixed(1)}B tokens left`}
                     </span>
                   </div>
                   <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400 mb-2">
@@ -561,12 +277,12 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
                         ? openRouterKeyInfo.isFreeTier
                           ? 'Free Tier Models active'
                           : openRouterKeyInfo.limit !== null
-                          ? `$${openRouterKeyInfo.limit.toFixed(2)} USD spending limit`
-                          : 'Direct OpenRouter API balance'
+                            ? `$${openRouterKeyInfo.limit.toFixed(2)} USD spending limit`
+                            : 'Direct OpenRouter API balance'
                         : 'OpenRouter Key connected'
                       : isGuest
-                      ? 'Connect OpenRouter to unlock 200+ models'
-                      : 'Never expires'}
+                        ? 'Connect OpenRouter to unlock 200+ models'
+                        : 'Never expires'}
                   </p>
                   <div className="w-full h-1.5 bg-zinc-200 dark:bg-[#414141] rounded-full overflow-hidden">
                     <div
@@ -585,9 +301,16 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
                   >
                     <span className="flex flex-col">
                       <span>Explore plans</span>
-                      <span className="text-xs font-normal text-zinc-500 dark:text-zinc-300">More models and higher limits</span>
+                      <span className="text-xs font-normal text-zinc-500 dark:text-zinc-300">
+                        More models and higher limits
+                      </span>
                     </span>
-                    <ArrowUpRight width={17} height={17} aria-hidden="true" className="shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    <ArrowUpRight
+                      width={17}
+                      height={17}
+                      aria-hidden="true"
+                      className="shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    />
                   </button>
                 </div>
               </div>
@@ -612,23 +335,25 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
 
               {showLanguageMenu && (
                 <div className="absolute top-full left-0 right-0 mt-2 p-2 rounded-2xl bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-xl z-20 grid grid-cols-2 gap-1 animate-in fade-in slide-in-from-top-2 duration-150">
-                  {['English', 'Auto-detect', 'Hindi', 'Spanish', 'French', 'German'].map((lang) => (
-                    <button
-                      key={lang}
-                      onClick={() => {
-                        setSelectedLanguage(lang);
-                        setShowLanguageMenu(false);
-                        toast.success(`Language set to ${lang}`);
-                      }}
-                      className={`px-3 py-2 rounded-xl text-left text-xs font-medium transition-all ${
-                        selectedLanguage === lang
-                          ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold'
-                          : 'hover:bg-zinc-100 dark:hover:bg-[#505050] text-zinc-700 dark:text-zinc-300'
-                      }`}
-                    >
-                      {lang}
-                    </button>
-                  ))}
+                  {['English', 'Auto-detect', 'Hindi', 'Spanish', 'French', 'German'].map(
+                    (lang) => (
+                      <button
+                        key={lang}
+                        onClick={() => {
+                          setSelectedLanguage(lang);
+                          setShowLanguageMenu(false);
+                          toast.success(`Language set to ${lang}`);
+                        }}
+                        className={`px-3 py-2 rounded-xl text-left text-xs font-medium transition-all ${
+                          selectedLanguage === lang
+                            ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold'
+                            : 'hover:bg-zinc-100 dark:hover:bg-[#505050] text-zinc-700 dark:text-zinc-300'
+                        }`}
+                      >
+                        {lang}
+                      </button>
+                    )
+                  )}
                 </div>
               )}
             </div>
@@ -640,10 +365,18 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
               </span>
               <div className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 sm:pr-3">
-                  <span className="text-sm font-medium text-zinc-900 dark:text-white block">Color theme</span>
-                  <span className="mt-0.5 text-xs leading-5 text-zinc-500 dark:text-zinc-400 block">Choose how e-Mate looks on this device.</span>
+                  <span className="text-sm font-medium text-zinc-900 dark:text-white block">
+                    Color theme
+                  </span>
+                  <span className="mt-0.5 text-xs leading-5 text-zinc-500 dark:text-zinc-400 block">
+                    Choose how e-Mate looks on this device.
+                  </span>
                 </div>
-                <div role="group" aria-label="Color theme" className="grid w-full grid-cols-3 gap-1 rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-[#555555] dark:bg-[#414141] sm:w-auto">
+                <div
+                  role="group"
+                  aria-label="Color theme"
+                  className="grid w-full grid-cols-3 gap-1 rounded-xl border border-zinc-200 bg-zinc-100 p-1 dark:border-[#555555] dark:bg-[#414141] sm:w-auto"
+                >
                   <button
                     type="button"
                     onClick={() => handleThemeChange('light')}
@@ -655,7 +388,8 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
                         : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
                     }`}
                   >
-                    <Sun width={16} height={16} aria-hidden="true" /><span>Light</span>
+                    <Sun width={16} height={16} aria-hidden="true" />
+                    <span>Light</span>
                   </button>
                   <button
                     type="button"
@@ -668,7 +402,8 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
                         : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
                     }`}
                   >
-                    <Moon width={16} height={16} aria-hidden="true" /><span>Dark</span>
+                    <Moon width={16} height={16} aria-hidden="true" />
+                    <span>Dark</span>
                   </button>
                   <button
                     type="button"
@@ -681,7 +416,8 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
                         : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
                     }`}
                   >
-                    <Monitor width={16} height={16} aria-hidden="true" /><span>System</span>
+                    <Monitor width={16} height={16} aria-hidden="true" />
+                    <span>System</span>
                   </button>
                 </div>
               </div>
@@ -694,12 +430,19 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
           <div className="space-y-4">
             <div className="space-y-3">
               {connectors.map((c) => (
-                <div key={c.id} className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none flex items-center justify-between">
+                <div
+                  key={c.id}
+                  className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none flex items-center justify-between"
+                >
                   <div>
-                    <h4 className="text-sm font-semibold text-zinc-900 dark:text-white">{c.name}</h4>
+                    <h4 className="text-sm font-semibold text-zinc-900 dark:text-white">
+                      {c.name}
+                    </h4>
                     <p className="text-xs text-zinc-500 dark:text-[#b3b3b3]">{c.desc}</p>
                   </div>
-                  <span className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium ${c.status.includes('Not Connected') ? 'border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-[#555555] dark:bg-[#414141] dark:text-zinc-300' : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-300'}`}>
+                  <span
+                    className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium ${c.status.includes('Not Connected') ? 'border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-[#555555] dark:bg-[#414141] dark:text-zinc-300' : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-300'}`}
+                  >
                     {c.status}
                   </span>
                 </div>
@@ -736,8 +479,8 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
                       ? `Key Usage: $${openRouterKeyInfo.usage.toFixed(4)} USD`
                       : 'OpenRouter key connected'
                     : isGuest
-                    ? 'Sign in or create a free account to load wallet funds.'
-                    : 'Unlimited fast-tier token access granted.'}
+                      ? 'Sign in or create a free account to load wallet funds.'
+                      : 'Unlimited fast-tier token access granted.'}
                 </p>
                 <button
                   type="button"
@@ -760,8 +503,12 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
             </div>
             <div className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none flex justify-between items-center gap-4">
               <div className="min-w-0">
-                <span className="text-sm font-medium text-zinc-900 dark:text-white block">Auto-recharge low balance</span>
-                <span className="text-sm leading-5 text-zinc-500 dark:text-zinc-400">Automatically add $20 when your balance falls below $5.</span>
+                <span className="text-sm font-medium text-zinc-900 dark:text-white block">
+                  Auto-recharge low balance
+                </span>
+                <span className="text-sm leading-5 text-zinc-500 dark:text-zinc-400">
+                  Automatically add $20 when your balance falls below $5.
+                </span>
               </div>
               <button
                 type="button"
@@ -775,12 +522,12 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
                   toast.success(`Auto-recharge ${next ? 'enabled' : 'disabled'}`);
                 }}
                 className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
-                  autoRecharge
-                    ? 'bg-blue-600'
-                    : 'bg-zinc-300 dark:bg-zinc-700'
+                  autoRecharge ? 'bg-blue-600' : 'bg-zinc-300 dark:bg-zinc-700'
                 }`}
               >
-                <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm dark:shadow-none transition-transform ${autoRecharge ? 'translate-x-6' : 'translate-x-1'}`} />
+                <span
+                  className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm dark:shadow-none transition-transform ${autoRecharge ? 'translate-x-6' : 'translate-x-1'}`}
+                />
               </button>
             </div>
           </div>
@@ -789,11 +536,15 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
         {/* ── SECURE STORE TAB ───────────────────────────────────────────── */}
         {activeTab === 'secure_store' && (
           <div className="space-y-4">
-            <p className="text-xs text-zinc-500 dark:text-[#b3b3b3]">Manage encrypted API keys and model credentials for unlimited access.</p>
+            <p className="text-xs text-zinc-500 dark:text-[#b3b3b3]">
+              Manage encrypted API keys and model credentials for unlimited access.
+            </p>
             <div className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none space-y-4">
               <div className="flex justify-between items-center text-xs">
                 <div>
-                  <span className="font-semibold text-zinc-900 dark:text-white block">OpenRouter API Key</span>
+                  <span className="font-semibold text-zinc-900 dark:text-white block">
+                    OpenRouter API Key
+                  </span>
                   <span className="font-mono text-zinc-400 text-xs">
                     {openRouterKey ? `sk-or-••••••••${openRouterKey.slice(-4)}` : 'Not connected'}
                   </span>
@@ -862,8 +613,12 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
 
               <div className="h-[1px] bg-zinc-200/70 dark:bg-[#414141]" />
               <div className="flex justify-between items-center text-xs">
-                <span className="font-semibold text-zinc-900 dark:text-white">Supabase Cloud Vector Key</span>
-                <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-300">Active &amp; Secured</span>
+                <span className="font-semibold text-zinc-900 dark:text-white">
+                  Supabase Cloud Vector Key
+                </span>
+                <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-300">
+                  Active &amp; Secured
+                </span>
               </div>
             </div>
           </div>
@@ -874,10 +629,20 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
 
         {activeTab === 'permissions' && (
           <div className="space-y-3">
-            {['Microphone & Voice Input', 'Local File Access', 'Web Browser Grounding', 'Code Execution Sandbox'].map((p) => (
-              <div key={p} className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none flex justify-between items-center text-xs">
+            {[
+              'Microphone & Voice Input',
+              'Local File Access',
+              'Web Browser Grounding',
+              'Code Execution Sandbox',
+            ].map((p) => (
+              <div
+                key={p}
+                className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none flex justify-between items-center text-xs"
+              >
                 <span className="font-medium text-zinc-900 dark:text-white">{p}</span>
-                <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:border-[#555555] dark:bg-[#414141] dark:text-zinc-300">Allowed</span>
+                <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:border-[#555555] dark:bg-[#414141] dark:text-zinc-300">
+                  Allowed
+                </span>
               </div>
             ))}
           </div>
@@ -886,10 +651,20 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
         {/* ── MESSAGING CHANNELS TAB ───────────────────────────────────── */}
         {activeTab === 'messaging' && (
           <div className="space-y-3">
-            {['Web Chat Assistant', 'WhatsApp Integration', 'Telegram Bot Channel', 'Email Updates'].map((channel, idx) => (
-              <div key={channel} className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none flex justify-between items-center text-xs">
+            {[
+              'Web Chat Assistant',
+              'WhatsApp Integration',
+              'Telegram Bot Channel',
+              'Email Updates',
+            ].map((channel, idx) => (
+              <div
+                key={channel}
+                className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none flex justify-between items-center text-xs"
+              >
                 <span className="font-medium text-zinc-900 dark:text-white">{channel}</span>
-                <span className={idx === 0 ? 'text-blue-500 font-semibold' : 'text-zinc-400'}>{idx === 0 ? 'Active' : 'Configure'}</span>
+                <span className={idx === 0 ? 'text-blue-500 font-semibold' : 'text-zinc-400'}>
+                  {idx === 0 ? 'Active' : 'Configure'}
+                </span>
               </div>
             ))}
           </div>
@@ -900,9 +675,15 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
           <div className="space-y-3">
             <div className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none flex items-center justify-between text-xs">
               <div className="flex items-center gap-3">
-                {React.createElement(deviceProfile.icon, { width: 18, height: 18, className: 'text-blue-500' })}
+                {React.createElement(deviceProfile.icon, {
+                  width: 18,
+                  height: 18,
+                  className: 'text-blue-500',
+                })}
                 <div>
-                  <h5 className="font-semibold text-zinc-900 dark:text-white">{deviceProfile.label}</h5>
+                  <h5 className="font-semibold text-zinc-900 dark:text-white">
+                    {deviceProfile.label}
+                  </h5>
                   <p className="text-xs text-zinc-400">{deviceProfile.subtitle}</p>
                 </div>
               </div>
@@ -916,7 +697,9 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
           <div className="space-y-3">
             <div className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none space-y-3 text-xs">
               <div className="flex justify-between items-center">
-                <span className="font-medium text-zinc-900 dark:text-zinc-100">Export Personal Chat History</span>
+                <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                  Export Personal Chat History
+                </span>
                 <button
                   onClick={() => toast.success('Export started...')}
                   className="min-h-10 text-sm font-medium px-4 py-2 rounded-full border border-zinc-200 bg-zinc-100 hover:bg-zinc-200 text-blue-700 dark:border-[#555555] dark:bg-[#414141] dark:hover:bg-[#505050] dark:text-blue-300 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
@@ -926,7 +709,9 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
               </div>
               <div className="h-[1px] bg-zinc-200 dark:bg-[#414141]" />
               <div className="flex justify-between items-center">
-                <span className="font-medium text-zinc-900 dark:text-zinc-100">Delete All Stored Sessions</span>
+                <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                  Delete All Stored Sessions
+                </span>
                 <button
                   onClick={() => {
                     clearChatHistory();
@@ -945,19 +730,34 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
         {activeTab === 'help' && (
           <div className="space-y-4">
             <div className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none space-y-3 text-xs">
-              <h4 className="font-semibold text-sm text-zinc-900 dark:text-white">Direct Support Contact</h4>
-              <p className="text-zinc-500 dark:text-[#b3b3b3] leading-relaxed">Reach out to our engineering and student support team for instant assistance.</p>
+              <h4 className="font-semibold text-sm text-zinc-900 dark:text-white">
+                Direct Support Contact
+              </h4>
+              <p className="text-zinc-500 dark:text-[#b3b3b3] leading-relaxed">
+                Reach out to our engineering and student support team for instant assistance.
+              </p>
               <div className="flex flex-col sm:flex-row gap-2 pt-1">
-                <a href="mailto:support@emate.live" className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold hover:bg-blue-500/20 transition-colors">
+                <a
+                  href="mailto:support@emate.live"
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold hover:bg-blue-500/20 transition-colors"
+                >
                   <Mail width={14} height={14} /> support@emate.live
                 </a>
-                <a href="tel:+918860911070" className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-zinc-200/60 dark:bg-[#414141] text-zinc-800 dark:text-zinc-200 font-semibold hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors">
+                <a
+                  href="tel:+918860911070"
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-zinc-200/60 dark:bg-[#414141] text-zinc-800 dark:text-zinc-200 font-semibold hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
+                >
                   <Phone width={14} height={14} /> +91 8860911070
                 </a>
               </div>
               <div className="pt-3 border-t border-zinc-200/60 dark:border-[#4b4b4b]/80 text-zinc-500 space-y-1">
-                <span className="font-semibold text-zinc-700 dark:text-zinc-300 block">Registered Corporate Office</span>
-                <p>e-Mate AI Technologies, Plot 42, Sector 18, Institutional Area, Gurugram, Delhi NCR 122015, India</p>
+                <span className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+                  Registered Corporate Office
+                </span>
+                <p>
+                  e-Mate AI Technologies, Plot 42, Sector 18, Institutional Area, Gurugram, Delhi
+                  NCR 122015, India
+                </p>
                 <p className="text-xs text-zinc-400">Hours: Mon – Sat, 9:00 AM – 7:00 PM IST</p>
               </div>
             </div>
@@ -968,15 +768,27 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
         {activeTab === 'legal' && (
           <div className="space-y-3 text-xs text-zinc-500 dark:text-[#b3b3b3]">
             <div className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none space-y-3">
-              <h4 className="font-semibold text-zinc-900 dark:text-white">e-Mate Artificial Intelligence System</h4>
+              <h4 className="font-semibold text-zinc-900 dark:text-white">
+                e-Mate Artificial Intelligence System
+              </h4>
               <p>Version 2.4.0 (Production Build 2026.09)</p>
               <p>© 2026 e-Mate AI Technologies. All rights reserved.</p>
               <div className="pt-2 border-t border-zinc-200/60 dark:border-[#4b4b4b] flex items-center gap-3">
-                <a href="/privacy" target="_blank" rel="noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1">
+                <a
+                  href="/privacy"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+                >
                   Privacy Policy <ArrowUpRight width={12} height={12} />
                 </a>
                 <span>•</span>
-                <a href="/terms" target="_blank" rel="noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1">
+                <a
+                  href="/terms"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+                >
                   Terms of Service <ArrowUpRight width={12} height={12} />
                 </a>
               </div>
@@ -987,9 +799,13 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
         {/* ── STUDY CONTEXT TAB ─────────────────────────────────────────── */}
         {activeTab === 'context' && (
           <div className="space-y-4">
-            <p className="text-xs text-zinc-500 dark:text-[#b3b3b3]">Select active syllabus subject and learning unit for contextual AI answers.</p>
+            <p className="text-xs text-zinc-500 dark:text-[#b3b3b3]">
+              Select active syllabus subject and learning unit for contextual AI answers.
+            </p>
             <div className="p-5 rounded-[22px] bg-white dark:bg-[#404040] border border-zinc-200 dark:border-[#4b4b4b] shadow-sm dark:shadow-none space-y-2">
-              <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider block">Syllabus Subject</span>
+              <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider block">
+                Syllabus Subject
+              </span>
               <div className="flex flex-col gap-1">
                 {subjects.map((s) => (
                   <button
@@ -1021,7 +837,9 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
         {activeTab === 'notebook' && (
           <div className="space-y-4">
             <div className="flex justify-between items-center">
-              <p className="text-xs text-zinc-500 dark:text-[#b3b3b3]">Notes captured for <strong>{selectedSubject || 'active subject'}</strong></p>
+              <p className="text-xs text-zinc-500 dark:text-[#b3b3b3]">
+                Notes captured for <strong>{selectedSubject || 'active subject'}</strong>
+              </p>
               {notebookNotes.length > 0 && (
                 <DeleteButton
                   size="md"
@@ -1039,7 +857,10 @@ export default function SettingsPage({ onBack }: SettingsPageProps) {
                 <p className="text-xs text-zinc-400 py-6 text-center">No saved notes yet.</p>
               ) : (
                 notebookNotes.map((n) => (
-                  <div key={n.id} className="p-3 rounded-xl bg-zinc-100/80 dark:bg-[#404040]/70 border border-zinc-200/60 dark:border-[#4b4b4b] flex justify-between items-start text-xs">
+                  <div
+                    key={n.id}
+                    className="p-3 rounded-xl bg-zinc-100/80 dark:bg-[#404040]/70 border border-zinc-200/60 dark:border-[#4b4b4b] flex justify-between items-start text-xs"
+                  >
                     <div>
                       <p className="text-zinc-900 dark:text-zinc-100">{n.content}</p>
                       <span className="text-[10px] text-zinc-400 mt-1 block">{n.timestamp}</span>

@@ -5,16 +5,19 @@
 
 export interface ToolInputSchema {
   type: 'object';
-  properties: Record<string, {
-    type: string;
-    description: string;
-    enum?: string[];
-    items?: Record<string, unknown>;
-  }>;
+  properties: Record<
+    string,
+    {
+      type: string;
+      description: string;
+      enum?: string[];
+      items?: Record<string, unknown>;
+    }
+  >;
   required?: string[];
 }
 
-export interface Tool<TInput = any, TOutput = any> {
+export interface Tool<TInput = unknown, TOutput = unknown> {
   /** Unique snake_case name of the tool (e.g. 'retrieval_tool') */
   name: string;
   /** Human & LLM-readable description of what the tool accomplishes */
@@ -25,7 +28,7 @@ export interface Tool<TInput = any, TOutput = any> {
   execute: (input: TInput) => Promise<TOutput>;
 }
 
-export interface ToolExecutionResult<T = any> {
+export interface ToolExecutionResult<T = unknown> {
   toolName: string;
   success: boolean;
   data?: T;

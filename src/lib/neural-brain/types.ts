@@ -17,12 +17,7 @@ export type NeuralLanguage = 'english' | 'hindi' | 'hinglish';
 
 export type NeuralComplexity = 'simple' | 'moderate' | 'complex';
 
-export type NeuralSafetyDomain =
-  | 'medical'
-  | 'financial'
-  | 'legal'
-  | 'cybersecurity'
-  | 'harmful';
+export type NeuralSafetyDomain = 'medical' | 'financial' | 'legal' | 'cybersecurity' | 'harmful';
 
 export type NeuralToolCapability =
   | 'image_understanding'

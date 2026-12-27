@@ -1,5 +1,6 @@
+import { readDocument } from '@/lib/ingestion/readDocument';
 import { NextRequest, NextResponse } from 'next/server';
-import { parsePdf, DocumentParsingError } from '@/lib/ingestion/documentParser';
+import { DocumentParsingError } from '@/lib/ingestion/documentParser';
 
 export const runtime = 'nodejs';
 
@@ -28,7 +29,10 @@ export async function POST(req: NextRequest) {
     const arrayBuffer = await blob.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    const parsed = await parsePdf(buffer, blob.name, blob.type);
+    const { parsedDoc: parsed } = await readDocument(
+      { buffer, fileName: blob.name, mimeType: blob.type },
+      false
+    );
 
     return NextResponse.json({ text: parsed.extractedText });
   } catch (err) {

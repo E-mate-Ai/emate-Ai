@@ -1,8 +1,8 @@
+import { quizPriorities } from '@/lib/study-agent/learning';
+import { loadRevisionQueue } from '@/lib/chat/revisionMemory';
+import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
-import {
-  buildStructuredStudyPlan,
-  type StructuredPlan,
-} from '@/lib/studyPlannerService';
+import { buildStructuredStudyPlan, type StructuredPlan } from '@/lib/studyPlannerService';
 import type { StudyPlanFormData, StudyPlan, SubjectProgress } from '@/lib/studyPlan';
 import { daysRemaining } from '@/lib/studyPlan';
 
@@ -30,7 +30,10 @@ export async function POST(req: Request) {
     const form: StudyPlanFormData = {
       examName: body.examName.trim(),
       examDate: body.examDate || '',
-      subjects: Array.isArray(body.subjects) && body.subjects.length > 0 ? body.subjects : ['General Studies'],
+      subjects:
+        Array.isArray(body.subjects) && body.subjects.length > 0
+          ? body.subjects
+          : ['General Studies'],
       dailyHours: typeof body.dailyHours === 'number' ? body.dailyHours : 4,
       prepLevel: body.prepLevel || 'Intermediate',
       topics: body.topics?.trim() || '',
@@ -54,14 +57,16 @@ export async function POST(req: Request) {
     const userCookieKey = getCookie(cookieHeader, 'user_openrouter_key');
 
     const apiKey =
-      (typeof body.userApiKey === 'string' && body.userApiKey.trim() ? body.userApiKey.trim() : undefined) ||
+      (typeof body.userApiKey === 'string' && body.userApiKey.trim()
+        ? body.userApiKey.trim()
+        : undefined) ||
       authKey ||
       userCookieKey ||
       process.env.OPENROUTER_SERVER_FREE_KEY ||
       process.env.OPENROUTER_API_KEY;
 
     let finalMarkdown = generated.markdown;
-    let finalStructured: StructuredPlan = generated.structured;
+    const finalStructured: StructuredPlan = generated.structured;
 
     if (apiKey && apiKey !== 'your-openrouter-api-key-here') {
       try {
@@ -91,9 +96,10 @@ Provide 3 ultra-specific, high-yield actionable tips and customize today's study
             messages: [
               {
                 role: 'system',
-                content: 'You are an elite academic tutor creating concise, high-yield study plans.',
+                content:
+                  'You are an elite academic tutor creating concise, high-yield study plans.',
               },
-              { role: 'user', content: aiPrompt },
+              { role: 'user' as const, content: aiPrompt },
             ],
             max_tokens: 3000,
             temperature: 0.6,
@@ -116,6 +122,53 @@ Provide 3 ultra-specific, high-yield actionable tips and customize today's study
       }
     }
 
+    try {
+      const db = await createClient();
+      const {
+        data: { user },
+      } = await db.auth.getUser();
+      if (user) {
+        const [due, history] = await Promise.all([
+          loadRevisionQueue(db, user.id, form.subjects),
+          db
+            .from('chat_transcripts')
+            .select('messages')
+            .eq('user_id', user.id)
+            .order('updated_at', { ascending: false })
+            .limit(15)
+            .abortSignal(AbortSignal.timeout(2000)),
+        ]);
+        const errors = quizPriorities(
+          (history.data || []).map((row) => row.messages),
+          form.subjects
+        );
+        const actions = due.map(
+          (item) =>
+            'Review ' + item.due + ' due cards in ' + item.title + ' (' + item.weak + ' difficult).'
+        );
+        actions.unshift(
+          ...errors.map(
+            (item) =>
+              'Practice ' +
+              item.topic +
+              ' again (' +
+              item.missed +
+              ' missed out of ' +
+              item.attempts +
+              ').'
+          )
+        );
+        if (actions.length) {
+          actions.forEach((action, i) => finalStructured.weeklyRoadmap[i]?.tasks.unshift(action));
+          finalStructured.revisionMilestones[0]?.actions.unshift(...actions);
+          finalMarkdown +=
+            '\n\n### Due for review\n' +
+            actions.map((a) => '- ' + a.replace(/[^\p{L}\p{N} .,()]/gu, ' ')).join('\n');
+        }
+      }
+    } catch {
+      /* A saved review history is optional. */
+    }
     const plan: StudyPlan = {
       formData: form,
       aiResponse: finalMarkdown,
@@ -126,7 +179,7 @@ Provide 3 ultra-specific, high-yield actionable tips and customize today's study
     };
 
     return NextResponse.json({ success: true, plan }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[/api/study-planner/generate] Error:', error);
     return NextResponse.json(
       { error: error?.message || 'Failed to generate study plan.' },
@@ -134,4 +187,3 @@ Provide 3 ultra-specific, high-yield actionable tips and customize today's study
     );
   }
 }
-

@@ -21,17 +21,17 @@ export async function POST(req: Request) {
 
     // Validate inputs
     if (!imageDataUrl || typeof imageDataUrl !== 'string') {
-      return new Response(
-        JSON.stringify({ error: 'Image data URL is required.' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
+      return new Response(JSON.stringify({ error: 'Image data URL is required.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
     }
 
     if (!prompt || typeof prompt !== 'string') {
-      return new Response(
-        JSON.stringify({ error: 'A prompt is required to explain the image.' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
+      return new Response(JSON.stringify({ error: 'A prompt is required to explain the image.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
     }
 
     const cookieHeader = req.headers.get('cookie');
@@ -99,17 +99,20 @@ export async function POST(req: Request) {
     }
 
     if (!response) {
-      throw lastError || new Error('No vision-capable model is currently available to analyze this image.');
+      throw (
+        lastError ||
+        new Error('No vision-capable model is currently available to analyze this image.')
+      );
     }
 
     const choices = response?.choices as Array<{ message?: { content?: unknown } }> | undefined;
     const explanation = choices?.[0]?.message?.content;
 
     if (!explanation) {
-      return new Response(
-        JSON.stringify({ error: 'No explanation generated from image.' }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
+      return new Response(JSON.stringify({ error: 'No explanation generated from image.' }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json' },
+      });
     }
 
     return new Response(
@@ -120,30 +123,28 @@ export async function POST(req: Request) {
             ? explanation
             : Array.isArray(explanation)
               ? explanation
-                  .filter((p: any) => p.type === 'text')
-                  .map((p: any) => p.text)
+                  .filter((p) => p.type === 'text')
+                  .map((p) => p.text)
                   .join('')
               : String(explanation),
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch (err) {
     const oe = err as OpenRouterError;
     const status = oe?.status || 500;
     const message =
-      oe?.message ||
-      (err?.message as string) ||
-      'Failed to explain image. Try again later.';
+      oe?.message || (err?.message as string) || 'Failed to explain image. Try again later.';
 
     console.error('[explain-image] Error:', {
       status,
       message,
-      raw: (err as any)?.raw,
+      raw: err?.raw,
     });
 
-    return new Response(
-      JSON.stringify({ error: message }),
-      { status, headers: { 'Content-Type': 'application/json' } }
-    );
+    return new Response(JSON.stringify({ error: message }), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 }

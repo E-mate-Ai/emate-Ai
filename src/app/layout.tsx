@@ -1,16 +1,17 @@
 import React from 'react';
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
-import { Outfit, JetBrains_Mono, Geist } from 'next/font/google';
+import { Inter, Outfit, JetBrains_Mono, Geist } from 'next/font/google';
 import { Toaster } from 'sonner';
 import '../styles/index.css';
 import RouteTracker from '@/components/RouteTracker';
 import { AuthListener } from '@/components/AuthListener';
 import CookieBanner from '@/components/CookieBanner';
 import { Analytics } from '@vercel/analytics/next';
-import { cn } from "@/lib/utils";
+import { cn } from '@/lib/utils';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const outfit = Outfit({
   subsets: ['latin'],
   weight: ['500', '600', '700', '800'],
@@ -37,7 +38,8 @@ export const viewport: Viewport = {
   ],
 };
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://emate.live';
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://emate.live';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -79,9 +81,7 @@ export const metadata: Metadata = {
       { url: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png' },
       { url: '/android-chrome-512x512.png', sizes: '512x512', type: 'image/png' },
     ],
-    apple: [
-      { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
-    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
     shortcut: '/favicon.ico',
     other: [
       {
@@ -174,9 +174,7 @@ const websiteJsonLd = {
         caption: 'e-Mate AI',
       },
       image: { '@id': 'https://emate.live/#logo' },
-      sameAs: [
-        'https://emate.live',
-      ],
+      sameAs: ['https://emate.live'],
       contactPoint: {
         '@type': 'ContactPoint',
         contactType: 'customer support',
@@ -207,7 +205,16 @@ const websiteJsonLd = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={cn("overflow-x-hidden w-full max-w-[100vw]", "font-sans", geist.variable)} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={cn(
+        'overflow-x-hidden w-full max-w-[100vw]',
+        'font-sans',
+        geist.variable,
+        inter.variable
+      )}
+      suppressHydrationWarning
+    >
       <head>
         {/* Favicons — explicit link tags alongside Next.js metadata for maximum compatibility */}
         <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -265,12 +272,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           src="https://static.rocket.new/rocket-web.js?_cfg=https%3A%2F%2Femate9631back.builtwithrocket.new&_be=https%3A%2F%2Fappanalytics.rocket.new&_v=0.1.20"
           strategy="lazyOnload"
         />
-        <Script
-          src="https://static.rocket.new/rocket-shot.js?v=0.0.2"
-          strategy="lazyOnload"
-        />
+        <Script src="https://static.rocket.new/rocket-shot.js?v=0.0.2" strategy="lazyOnload" />
       </body>
     </html>
   );
 }
-

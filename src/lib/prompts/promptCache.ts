@@ -11,12 +11,17 @@ export interface PromptCacheEvaluation {
   isHit: boolean;
   fingerprint: string;
   shortKey: string;
-  reason: 'exact_session_match' | 'global_prefix_match' | 'context_changed' | 'new_session' | 'empty_context';
+  reason:
+    | 'exact_session_match'
+    | 'global_prefix_match'
+    | 'context_changed'
+    | 'new_session'
+    | 'empty_context';
   estimatedTokens: number;
   tokensSaved: number;
 }
 
-export interface CachedSystemBlock {
+export interface CachedSystemBlock extends Record<string, unknown> {
   type: 'text';
   text: string;
   cache_control?: {
@@ -54,7 +59,14 @@ class PromptCacheTracker {
     chunks?: RetrievedChunk[];
     notebookContext?: string;
   }): { fingerprint: string; tokenEstimate: number } {
-    const { systemPrompt, subject = '', unit = '', mode = '', chunks = [], notebookContext = '' } = params;
+    const {
+      systemPrompt,
+      subject = '',
+      unit = '',
+      mode = '',
+      chunks = [],
+      notebookContext = '',
+    } = params;
 
     // Build canonical serialized representation of static instructional and context components
     const canonicalPayload = JSON.stringify({
@@ -199,7 +211,7 @@ class PromptCacheTracker {
       ? `Saved: ~${tokensSaved} tokens | Reason: ${reason}`
       : `Reason: ${reason} | Block Size: ~${tokenEstimate} tokens`;
 
-    console.log(
+    console.info(
       `${icon} ${tag} Session: "${sessionKey || 'anonymous'}" | ${details} (Total Hits: ${this.totalHits}, Saved: ~${this.totalTokensSaved} tokens)`
     );
   }

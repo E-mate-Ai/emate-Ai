@@ -1,71 +1,30 @@
 'use client';
+import NextImage from 'next/image';
 
-import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { isGuestModeEnabled, clearGuestModeEnabled } from '@/lib/guest-mode';
-import { applyTheme } from '@/lib/theme';
-import {
-  getSubjects,
-  addSubject,
-  deleteSubject,
-  renameSubject,
-  getNotebook,
-  appendToNotebook,
-  Subject,
-} from '@/lib/notebook';
-import {
-  getChatHistory,
-  getChatTranscript,
-  deleteChatSession,
-  clearChatHistory,
-  formatChatTime,
-  type ChatHistoryItem,
-  type ChatMessage,
-} from '@/lib/chatHistory';
-import dynamic from 'next/dynamic';
-import { getLibraryItems, removeLibraryItem, type LibraryItem } from '@/lib/library';
-
-const ChatSearchModal = dynamic(() => import('./ChatSearchModal'), { ssr: false });
-import UpgradeProButton from './UpgradeProButton';
+import { getNotebook } from '@/lib/notebook';
+import { clearChatHistory } from '@/lib/chatHistory';
+import StudyFileButton from './StudyFileButton';
+import { removeLibraryItem } from '@/lib/library';
 import DeleteButton from '@/components/ui/DeleteButton';
 import {
   Search,
-  Image,
   PenSquare,
   Settings,
   BookOpen,
   Clock,
-  ChevronRight,
   ChevronLeft,
   LogOut,
   Trash2,
   PlusCircle,
   Plus,
   X,
-  Sparkles,
-  FlaskConical,
-  Code2,
-  Calculator,
-  Globe,
-  Atom,
-  Brain,
-  BarChart3,
-  Target,
-  Trophy,
   Lightbulb,
-  PenLine,
   Edit2,
   Check,
-  MoreHorizontal,
-  Pin,
-  ArrowLeft,
   Folder,
-  BookMarked,
   User,
-  Sun,
-  Moon,
   Hammer,
   NotebookText,
   ArrowRight,
@@ -75,431 +34,61 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-// Data now fetched dynamically from localStorage
-
-interface SidebarProps {
-  onToggle?: () => void;
-  width?: number;
-  onOpenSettings?: () => void;
-  onOpenNotebook?: (subjectName: string) => void;
-}
-
-export default function Sidebar({
-  onToggle,
-  width = 248,
-  onOpenSettings,
-  onOpenNotebook,
-}: SidebarProps) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const [isGuest, setIsGuest] = useState(false);
-  const [profileName, setProfileName] = useState('Guest');
-  const [profileSubtitle, setProfileSubtitle] = useState('Guest mode');
-  const [avatarLabel, setAvatarLabel] = useState('G');
-  const [avatarUrl, setAvatarUrl] = useState('');
-  const [profileLoading, setProfileLoading] = useState(true);
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const [selectedSubject, setSelectedSubject] = useState('');
-  const [selectedUnit, setSelectedUnit] = useState('');
-  const [subjects, setSubjects] = useState<Subject[]>([]);
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newSubjectName, setNewSubjectName] = useState('');
-  const [newSubjectIcon, setNewSubjectIcon] = useState('book');
-  const [newSubjectType, setNewSubjectType] = useState('');
-  const [portalMounted, setPortalMounted] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [libraryOpen, setLibraryOpen] = useState(false);
-  const [libraryItems, setLibraryItems] = useState<LibraryItem[]>([]);
-
-  useEffect(() => {
-    setPortalMounted(true);
-    setLibraryItems(getLibraryItems());
-
-    const handleLibraryChange = () => setLibraryItems(getLibraryItems());
-    window.addEventListener('nk-library-change', handleLibraryChange);
-    return () => window.removeEventListener('nk-library-change', handleLibraryChange);
-  }, []);
-
-  // Global Cmd/Ctrl+K shortcut to open chat search.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setSearchOpen((v) => !v);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  const SUBJECT_TYPES = [
-    { label: 'Science', icon: FlaskConical },
-    { label: 'Technology', icon: Code2 },
-    { label: 'Mathematics', icon: Calculator },
-    { label: 'Language', icon: Globe },
-    { label: 'Physics', icon: Atom },
-    { label: 'General', icon: Sparkles },
-  ];
-
-  const ICON_PICKS = [
-    { id: 'book', label: 'Books & Notes', icon: BookOpen },
-    { id: 'science', label: 'Science & Lab', icon: FlaskConical },
-    { id: 'tech', label: 'Technology & Code', icon: Code2 },
-    { id: 'math', label: 'Mathematics', icon: Calculator },
-    { id: 'language', label: 'Language & Global', icon: Globe },
-    { id: 'physics', label: 'Physics & Atoms', icon: Atom },
-    { id: 'brain', label: 'Cognition & Brainstorm', icon: Brain },
-    { id: 'chart', label: 'Analytics & Charts', icon: BarChart3 },
-    { id: 'target', label: 'Goals & Targets', icon: Target },
-    { id: 'trophy', label: 'Achievements', icon: Trophy },
-    { id: 'idea', label: 'Ideas & Concepts', icon: Lightbulb },
-    { id: 'pencil', label: 'Writing & Drafts', icon: PenLine },
-  ];
-
-  useEffect(() => {
-    setSubjects(getSubjects());
-    const handleSubjectsChanged = () => {
-      setSubjects(getSubjects());
-    };
-    const syncSelectedSubject = () => {
-      const saved = localStorage.getItem('nk-subject') || '';
-      setSelectedSubject(saved);
-    };
-    syncSelectedSubject();
-    window.addEventListener('nk-subjects-changed', handleSubjectsChanged);
-    window.addEventListener('nk-context-change', syncSelectedSubject);
-    return () => {
-      window.removeEventListener('nk-subjects-changed', handleSubjectsChanged);
-      window.removeEventListener('nk-context-change', syncSelectedSubject);
-    };
-  }, []);
-
-  // Allow any component to open the Create Notebook modal via a custom event.
-  useEffect(() => {
-    const handleOpenCreate = () => handleCreateNotebook();
-    window.addEventListener('nk-create-notebook', handleOpenCreate);
-    return () => window.removeEventListener('nk-create-notebook', handleOpenCreate);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── Real-time chat history sync ────────────────────────────────────────
-  const [chatHistory, setChatHistory] = useState<ChatHistoryItem[]>([]);
-  const [pinnedChatIds, setPinnedChatIds] = useState<string[]>([]);
-  const [openChatMenuId, setOpenChatMenuId] = useState<string | null>(null);
-
-  useEffect(() => {
-    setChatHistory(getChatHistory());
-    const readPinnedChats = () => {
-      try {
-        const saved = JSON.parse(localStorage.getItem('nk-pinned-chat-ids') || '[]');
-        setPinnedChatIds(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []);
-      } catch {
-        setPinnedChatIds([]);
-      }
-    };
-    readPinnedChats();
-    const handleHistoryChange = () => {
-      setChatHistory(getChatHistory());
-      readPinnedChats();
-    };
-    window.addEventListener('nk-chat-history-change', handleHistoryChange);
-    // Also sync when another tab writes to localStorage
-    window.addEventListener('storage', handleHistoryChange);
-
-    // On mount, fetch remote sessions for authenticated users to supplement
-    // the local cache — ensures history shows on fresh browsers.
-    import('@/lib/supabase/notebookAndHistory')
-      .then(({ fetchChatSessions }) =>
-        fetchChatSessions().then((remote) => {
-          if (remote.length > 0) {
-            import('@/lib/chatHistory').then(({ mergeRemoteHistory }) => {
-              mergeRemoteHistory(remote);
-              // mergeRemoteHistory dispatches nk-chat-history-change,
-              // which triggers handleHistoryChange above.
-            });
-          }
-        })
-      )
-      .catch(() => {});
-
-    return () => {
-      window.removeEventListener('nk-chat-history-change', handleHistoryChange);
-      window.removeEventListener('storage', handleHistoryChange);
-    };
-  }, []);
-
-  const togglePinnedChat = (chatId: string) => {
-    const next = pinnedChatIds.includes(chatId)
-      ? pinnedChatIds.filter((id) => id !== chatId)
-      : [chatId, ...pinnedChatIds];
-    setPinnedChatIds(next);
-    localStorage.setItem('nk-pinned-chat-ids', JSON.stringify(next));
-    setOpenChatMenuId(null);
-    toast.success(next.includes(chatId) ? 'Chat pinned' : 'Chat unpinned');
-  };
-
-  const saveChatToNotebook = async (chat: ChatHistoryItem) => {
-    try {
-      const subject = chat.subject?.trim() || selectedSubject || 'Saved Chats';
-      if (!getSubjects().some((item) => item.name.toLowerCase() === subject.toLowerCase())) {
-        await addSubject(subject);
-      }
-      const transcript = getChatTranscript(chat.id);
-      const conversation = transcript
-        .map((message) => {
-          const text = [message.content, message.generatedDoc?.content]
-            .filter((value): value is string => Boolean(value?.trim()))
-            .join('\n\n');
-          return text ? `${message.role === 'user' ? 'You' : 'e-Mate'}: ${text}` : '';
-        })
-        .filter(Boolean)
-        .join('\n\n');
-      await appendToNotebook(subject, `Chat: ${chat.title}\n\n${conversation || 'No text transcript is available.'}`);
-      handleSelectNotebook(subject);
-      setOpenChatMenuId(null);
-      toast.success('Chat added to notebook');
-      onOpenNotebook?.(subject);
-    } catch {
-      toast.error('Could not add this chat to the notebook. Please try again.');
-    }
-  };
-
-  const sortedChatHistory = [...chatHistory].sort((a, b) =>
-    Number(pinnedChatIds.includes(b.id)) - Number(pinnedChatIds.includes(a.id))
-  );
-  const pinnedChats = sortedChatHistory.filter((chat) => pinnedChatIds.includes(chat.id));
-  const recentChats = sortedChatHistory.filter((chat) => !pinnedChatIds.includes(chat.id));
-
-  const renderChatRow = (chat: ChatHistoryItem) => (
-    <div
-      key={chat.id}
-      onClick={() => {
-        setOpenChatMenuId(null);
-        const messages = getChatTranscript(chat.id);
-        router.push(`/ai-topper-chat?chatId=${chat.id}`);
-        window.dispatchEvent(new CustomEvent('nk-chat-load', {
-          detail: { id: chat.id, title: chat.title, subject: chat.subject, unit: chat.unit, mode: chat.mode, messages },
-        }));
-      }}
-      className="group relative w-full cursor-pointer rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-slate-50 dark:hover:bg-zinc-800/40"
-      style={{ background: 'transparent' }}
-    >
-      <div className="flex items-center justify-between gap-2 pr-8">
-        <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-gray-600 dark:text-zinc-400">
-          {pinnedChatIds.includes(chat.id) && <Pin size={11} className="shrink-0 text-blue-500" aria-label="Pinned" />}
-          <span className="truncate">{chat.title}</span>
-        </span>
-        <span className="shrink-0 text-[9px] text-gray-400 dark:text-zinc-650">{formatChatTime(chat.timestamp)}</span>
-      </div>
-      <button
-        type="button"
-        title="Chat options"
-        aria-label={`Options for ${chat.title}`}
-        aria-haspopup="menu"
-        aria-expanded={openChatMenuId === chat.id}
-        className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-gray-500 opacity-0 transition-opacity hover:bg-slate-200 hover:text-gray-800 focus:opacity-100 group-hover:opacity-100 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-white"
-        onClick={(event) => {
-          event.stopPropagation();
-          setOpenChatMenuId((openId) => openId === chat.id ? null : chat.id);
-        }}
-      >
-        <MoreHorizontal size={17} />
-      </button>
-      {openChatMenuId === chat.id && (
-        <div
-          role="menu"
-          aria-label={`Options for ${chat.title}`}
-          className="absolute right-2 bottom-8 z-50 w-44 overflow-hidden rounded-xl border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
-          onClick={(event) => event.stopPropagation()}
-        >
-          <button type="button" role="menuitem" className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800" onClick={() => togglePinnedChat(chat.id)}>
-            <Pin size={14} />{pinnedChatIds.includes(chat.id) ? 'Unpin chat' : 'Pin chat'}
-          </button>
-          <button type="button" role="menuitem" className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800" onClick={() => void saveChatToNotebook(chat)}>
-            <NotebookText size={14} />Add to notebook
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
-            onClick={() => {
-              deleteChatSession(chat.id);
-              setOpenChatMenuId(null);
-              const remainingPinned = pinnedChatIds.filter((id) => id !== chat.id);
-              setPinnedChatIds(remainingPinned);
-              localStorage.setItem('nk-pinned-chat-ids', JSON.stringify(remainingPinned));
-            }}
-          >
-            <Trash2 size={14} />Delete chat
-          </button>
-        </div>
-      )}
-    </div>
-  );
-
-  const handleCreateNotebook = () => {
-    setNewSubjectName('');
-    setNewSubjectIcon('book');
-    setNewSubjectType('');
-    setShowCreateModal(true);
-  };
-
-  const handleConfirmCreate = async () => {
-    const name = newSubjectName.trim();
-    if (!name) return;
-    await addSubject(name);
-    handleSelectNotebook(name);
-    setShowCreateModal(false);
-  };
-
-  // ── Manage Notebooks Modal ────────────────────────────────────────────────
-  const [showManageModal, setShowManageModal] = useState(false);
-  const [editingSubjectId, setEditingSubjectId] = useState<string | null>(null);
-  const [editingSubjectName, setEditingSubjectName] = useState('');
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [confirmClearChats, setConfirmClearChats] = useState(false);
-
-  const handleDeleteSubject = async (id: string) => {
-    const updated = await deleteSubject(id);
-    setConfirmDeleteId(null);
-    // If active subject was deleted, switch to first remaining
-    const deletedSubject = subjects.find((s) => s.id === id);
-    if (deletedSubject && selectedSubject === deletedSubject.name) {
-      const remaining = updated;
-      if (remaining.length > 0) {
-        handleSelectNotebook(remaining[0].name);
-      }
-    }
-  };
-
-  const handleStartRename = (subj: Subject) => {
-    setEditingSubjectId(subj.id);
-    setEditingSubjectName(subj.name);
-  };
-
-  const handleConfirmRename = async (id: string) => {
-    const trimmed = editingSubjectName.trim();
-    if (!trimmed) return;
-    await renameSubject(id, trimmed);
-    setEditingSubjectId(null);
-  };
-
-  useEffect(() => {
-    const updateTheme = () => {
-      const saved = localStorage.getItem('nk-theme') as 'light' | 'dark' | null;
-      const t = saved || 'light';
-      setTheme(t);
-      applyTheme(t);
-    };
-    updateTheme();
-    window.addEventListener('storage', updateTheme);
-    return () => window.removeEventListener('storage', updateTheme);
-  }, []);
-
-  useEffect(() => {
-    let authSubscription: { unsubscribe: () => void } | null = null;
-
-    const syncProfileState = async () => {
-      setProfileLoading(true);
-      try {
-        const { createClient } = await import('@/lib/supabase/client');
-        const supabase = createClient();
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-
-        if (user) {
-          // User is authenticated — ensure guest mode is cleared so they get full access!
-          clearGuestModeEnabled();
-
-          const fullName =
-            user.user_metadata?.full_name ||
-            user.user_metadata?.name ||
-            user.email?.split('@')[0] ||
-            'User';
-          const displayName = String(fullName).trim() || 'User';
-          const avatar = user.user_metadata?.avatar_url || user.user_metadata?.picture || '';
-
-          setIsGuest(false);
-          setProfileName(displayName);
-          setProfileSubtitle(user.email || 'Signed in');
-          setAvatarLabel(displayName.charAt(0).toUpperCase());
-          setAvatarUrl(avatar);
-          setProfileLoading(false);
-          return;
-        }
-      } catch (_) {}
-
-      setIsGuest(true);
-      setAvatarUrl('');
-      setProfileName('Guest');
-      setProfileSubtitle('Guest mode');
-      setAvatarLabel('G');
-      setProfileLoading(false);
-    };
-
-    syncProfileState();
-
-    import('@/lib/supabase/client')
-      .then(({ createClient }) => {
-        const supabase = createClient();
-        const {
-          data: { subscription },
-        } = supabase.auth.onAuthStateChange(() => {
-          syncProfileState();
-        });
-        authSubscription = subscription;
-      })
-      .catch(() => {});
-
-    window.addEventListener('storage', syncProfileState);
-    window.addEventListener('nk-guest-mode-change', syncProfileState);
-
-    return () => {
-      authSubscription?.unsubscribe();
-      window.removeEventListener('storage', syncProfileState);
-      window.removeEventListener('nk-guest-mode-change', syncProfileState);
-    };
-  }, []);
-
-  const handleSignOut = async () => {
-    clearGuestModeEnabled();
-    try {
-      const { createClient } = await import('@/lib/supabase/client');
-      const supabase = createClient();
-      await supabase.auth.signOut();
-    } catch (_) {}
-    router.push('/sign-up-login-screen');
-  };
-
-  const handleSelectNotebook = (subjName: string) => {
-    const subj = subjects.find((s) => s.name === subjName);
-    const firstUnit = subj?.units?.[0]?.name ?? '';
-    setSelectedSubject(subjName);
-    if (firstUnit) setSelectedUnit(firstUnit);
-    localStorage.setItem('nk-subject', subjName);
-    if (firstUnit) localStorage.setItem('nk-unit', firstUnit);
-    window.dispatchEvent(new Event('nk-context-change'));
-  };
-
-  const [isGeneralWorkspaceActive, setIsGeneralWorkspaceActive] = useState(false);
-  useEffect(() => {
-    const handleSyncGeneralChat = () => {
-      const active = localStorage.getItem('nk-general-chat-active') === 'true';
-      setIsGeneralWorkspaceActive(active);
-    };
-    handleSyncGeneralChat();
-    window.addEventListener('nk-general-chat-change', handleSyncGeneralChat);
-    return () => {
-      window.removeEventListener('nk-general-chat-change', handleSyncGeneralChat);
-    };
-  }, []);
-
-  const isActive = (href: string) => {
-    if (href === '/') return pathname === '/';
-    return pathname.startsWith(href);
-  };
-
+import { useSidebar, ChatSearchModal, SidebarProps } from './useSidebar';
+export default function Sidebar(props: SidebarProps) {
+  const {
+    onToggle,
+    width,
+    onOpenSettings,
+    pathname,
+    router,
+    isGuest,
+    profileName,
+    profileSubtitle,
+    avatarLabel,
+    avatarUrl,
+    profileLoading,
+    theme,
+    selectedSubject,
+    setSelectedSubject,
+    setSelectedUnit,
+    subjects,
+    showCreateModal,
+    setShowCreateModal,
+    newSubjectName,
+    setNewSubjectName,
+    newSubjectType,
+    setNewSubjectType,
+    portalMounted,
+    searchOpen,
+    setSearchOpen,
+    libraryOpen,
+    setLibraryOpen,
+    libraryItems,
+    chatHistory,
+    setPinnedChatIds,
+    setOpenChatMenuId,
+    pinnedChats,
+    recentChats,
+    renderChatRow,
+    handleCreateNotebook,
+    handleConfirmCreate,
+    showManageModal,
+    setShowManageModal,
+    editingSubjectId,
+    setEditingSubjectId,
+    editingSubjectName,
+    setEditingSubjectName,
+    confirmDeleteId,
+    setConfirmDeleteId,
+    confirmClearChats,
+    setConfirmClearChats,
+    handleDeleteSubject,
+    handleStartRename,
+    handleConfirmRename,
+    handleSignOut,
+    handleSelectNotebook,
+  } = useSidebar(props);
   return (
     <>
       <aside
@@ -513,13 +102,9 @@ export default function Sidebar({
           top: 0,
           height: '100vh',
           overflow: 'hidden',
-          fontFamily: "'Inter', sans-serif",
+          fontFamily: 'var(--font-inter), sans-serif',
         }}
       >
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap"
-        />
         {/* ── Sticky top section: brand, search, and primary action ── */}
         <div className="px-3 pt-2.5 pb-1.5 shrink-0">
           {/* Brand + header actions */}
@@ -536,7 +121,10 @@ export default function Sidebar({
                   background: '#f8f9fa',
                 }}
               >
-                <img
+                <NextImage
+                  unoptimized
+                  width={64}
+                  height={64}
                   src="/asset/images/e.svg"
                   alt="e-Mate AI Logo"
                   className="h-full w-full object-contain"
@@ -621,17 +209,22 @@ export default function Sidebar({
                   pathname === '/ai-flashcard-generator' || pathname === '/flashcards'
                     ? undefined
                     : theme === 'dark'
-                    ? '#71717a'
-                    : '#52525b',
+                      ? '#71717a'
+                      : '#52525b',
               }}
             >
               <div className="flex items-center gap-3">
-                <Layers size={16} className={pathname === '/ai-flashcard-generator' || pathname === '/flashcards' ? 'text-blue-600 dark:text-blue-400' : ''} />
+                <Layers
+                  size={16}
+                  className={
+                    pathname === '/ai-flashcard-generator' || pathname === '/flashcards'
+                      ? 'text-blue-600 dark:text-blue-400'
+                      : ''
+                  }
+                />
                 <span>Flashcards</span>
               </div>
-              <span
-                className="px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20"
-              >
+              <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20">
                 AI
               </span>
             </Link>
@@ -648,17 +241,20 @@ export default function Sidebar({
                   pathname === '/ai-study-planner'
                     ? undefined
                     : theme === 'dark'
-                    ? '#71717a'
-                    : '#52525b',
+                      ? '#71717a'
+                      : '#52525b',
               }}
             >
               <div className="flex items-center gap-3">
-                <Calendar size={16} className={pathname === '/ai-study-planner' ? 'text-blue-600 dark:text-blue-400' : ''} />
+                <Calendar
+                  size={16}
+                  className={
+                    pathname === '/ai-study-planner' ? 'text-blue-600 dark:text-blue-400' : ''
+                  }
+                />
                 <span>Study Planner</span>
               </div>
-              <span
-                className="px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20"
-              >
+              <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20">
                 Plan
               </span>
             </Link>
@@ -693,9 +289,8 @@ export default function Sidebar({
 
         {/* ── Scrollable section: notebooks + recent chats only ── */}
         <div className="px-3 pb-2 flex-1 overflow-y-auto" style={{ minHeight: 0 }}>
-
           {/* Scrollable workspace groups: pinned chats, notebooks, and recents */}
-        <div className="mt-1.5 space-y-2.5">
+          <div className="mt-1.5 space-y-2.5">
             {pinnedChats.length > 0 && (
               <section aria-label="Pinned chats">
                 <div className="mb-1 px-3 pt-1">
@@ -708,9 +303,7 @@ export default function Sidebar({
             {/* Notebooks Section */}
             <div>
               <div className="flex items-center justify-between mb-2 px-3">
-                <p className="text-[11px] font-medium text-gray-400">
-                  Notebooks
-                </p>
+                <p className="text-[11px] font-medium text-gray-400">Notebooks</p>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -742,8 +335,12 @@ export default function Sidebar({
                       <BookOpen size={12} strokeWidth={1.75} />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[10px] font-medium leading-tight text-text-primary">No notebooks yet</p>
-                      <p className="truncate text-[9px] leading-tight text-text-muted">Add a subject to organize notes & quizzes</p>
+                      <p className="text-[10px] font-medium leading-tight text-text-primary">
+                        No notebooks yet
+                      </p>
+                      <p className="truncate text-[9px] leading-tight text-text-muted">
+                        Add a subject to organize notes & quizzes
+                      </p>
                     </div>
                   </div>
                 ) : (
@@ -797,9 +394,7 @@ export default function Sidebar({
             {/* Recent chats Section */}
             <div>
               <div className="flex items-center justify-between mb-2 px-3">
-                <p className="text-[11px] font-medium text-gray-400">
-                  Recents
-                </p>
+                <p className="text-[11px] font-medium text-gray-400">Recents</p>
                 {chatHistory.length > 0 && (
                   <button
                     type="button"
@@ -818,17 +413,13 @@ export default function Sidebar({
                   <div className="w-6 h-6 rounded-lg bg-card-hover text-text-muted flex items-center justify-center mb-0.5">
                     <Clock size={13} strokeWidth={1.75} />
                   </div>
-                  <p className="text-xs font-medium text-text-secondary">
-                    No recent chats
-                  </p>
+                  <p className="text-xs font-medium text-text-secondary">No recent chats</p>
                   <p className="text-[10px] text-text-muted">
                     Your study conversations and quizzes will appear here.
                   </p>
                 </div>
               ) : (
-                <div className="space-y-1">
-                  {recentChats.slice(0, 15).map(renderChatRow)}
-                </div>
+                <div className="space-y-1">{recentChats.slice(0, 15).map(renderChatRow)}</div>
               )}
             </div>
           </div>
@@ -881,7 +472,10 @@ export default function Sidebar({
                   }}
                 >
                   {avatarUrl ? (
-                    <img
+                    <NextImage
+                      unoptimized
+                      width={64}
+                      height={64}
                       src={avatarUrl}
                       alt={profileName || 'User profile'}
                       className="w-full h-full object-cover"
@@ -953,77 +547,104 @@ export default function Sidebar({
         </div>
       </aside>
 
-      {libraryOpen && portalMounted && createPortal(
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/30 backdrop-blur-[2px]">
-          <div className="w-[min(760px,92vw)] max-h-[80vh] overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
-            <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">Library</p>
-                <h3 className="text-lg font-semibold text-zinc-900 dark:text-white">e-Mate generated files</h3>
+      {libraryOpen &&
+        portalMounted &&
+        createPortal(
+          <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/30 backdrop-blur-[2px]">
+            <div className="w-[min(760px,92vw)] max-h-[80vh] overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
+              <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
+                    Library
+                  </p>
+                  <h3 className="text-lg font-semibold text-zinc-900 dark:text-white">
+                    e-Mate generated files
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLibraryOpen(false)}
+                  className="rounded-full p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-white"
+                  aria-label="Close library"
+                >
+                  <X size={16} />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setLibraryOpen(false)}
-                className="rounded-full p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-white"
-                aria-label="Close library"
-              >
-                <X size={16} />
-              </button>
-            </div>
 
-            <div className="max-h-[70vh] overflow-y-auto p-4">
-              {libraryItems.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-zinc-200 bg-zinc-50 p-8 text-center text-sm text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-400">
-                  No generated files yet. Images, notes, or exports created by e-Mate will appear here.
-                </div>
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {libraryItems.map((item) => (
-                    <div key={item.id} className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
-                      <div className="mb-2 flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-zinc-900 dark:text-white">{item.title}</p>
-                          <p className="text-[10px] uppercase tracking-[0.14em] text-zinc-400">{item.type}</p>
+              <div className="max-h-[70vh] overflow-y-auto p-4">
+                {libraryItems.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-zinc-200 bg-zinc-50 p-8 text-center text-sm text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-400">
+                    No generated files yet. Images, notes, or exports created by e-Mate will appear
+                    here.
+                  </div>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {libraryItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/60"
+                      >
+                        <div className="mb-2 flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
+                              {item.title}
+                            </p>
+                            <p className="text-[10px] uppercase tracking-[0.14em] text-zinc-400">
+                              {item.type}
+                            </p>
+                          </div>
+                          <DeleteButton
+                            size="sm"
+                            label="Remove"
+                            title="Remove from library"
+                            aria-label={`Remove ${item.title}`}
+                            onClick={() => removeLibraryItem(item.id)}
+                          />
                         </div>
-                        <DeleteButton
-                          size="sm"
-                          label="Remove"
-                          title="Remove from library"
-                          aria-label={`Remove ${item.title}`}
-                          onClick={() => removeLibraryItem(item.id)}
-                        />
-                      </div>
 
-                      {item.type === 'image' && item.url ? (
-                        <img src={item.url} alt={item.title} className="h-36 w-full rounded-xl object-cover" />
-                      ) : (
-                        <div className="flex h-36 items-center justify-center rounded-xl border border-dashed border-zinc-200 bg-white text-center text-xs text-zinc-500 dark:border-zinc-700 dark:bg-zinc-950/50 dark:text-zinc-400">
-                          {item.type === 'document' ? item.fileName || 'Document' : item.content ? item.content.slice(0, 100) : 'Saved note'}
-                        </div>
-                      )}
-
-                      <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-                        <span>{new Date(item.createdAt).toLocaleDateString()}</span>
-                        {item.url && (
-                          <a
-                            href={item.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-medium text-blue-600 hover:underline dark:text-blue-400"
-                          >
-                            Open
-                          </a>
+                        {item.storedFile ? (
+                          <StudyFileButton file={item.storedFile} />
+                        ) : item.type === 'image' && item.url ? (
+                          <NextImage
+                            unoptimized
+                            width={64}
+                            height={64}
+                            src={item.url}
+                            alt={item.title}
+                            className="h-36 w-full rounded-xl object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-36 items-center justify-center rounded-xl border border-dashed border-zinc-200 bg-white text-center text-xs text-zinc-500 dark:border-zinc-700 dark:bg-zinc-950/50 dark:text-zinc-400">
+                            {item.type === 'document'
+                              ? item.fileName || 'Document'
+                              : item.content
+                                ? item.content.slice(0, 100)
+                                : 'Saved note'}
+                          </div>
                         )}
+
+                        <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                          <span>{new Date(item.createdAt).toLocaleDateString()}</span>
+                          {item.url && (
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+                            >
+                              Open
+                            </a>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        </div>,
-        document.body
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* All modals rendered via portal to escape sidebar overflow/transform */}
       {portalMounted &&
@@ -1089,12 +710,18 @@ export default function Sidebar({
                       <div className="flex items-center justify-between">
                         <Lightbulb className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                         {(newSubjectType === 'Organize your ideas' || !newSubjectType) && (
-                          <div className="w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px]">✓</div>
+                          <div className="w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px]">
+                            ✓
+                          </div>
                         )}
                       </div>
                       <div>
-                        <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Organize your ideas</p>
-                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Group chats by topic and ground on your sources.</p>
+                        <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                          Organize your ideas
+                        </p>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                          Group chats by topic and ground on your sources.
+                        </p>
                       </div>
                     </button>
 
@@ -1110,12 +737,18 @@ export default function Sidebar({
                       <div className="flex items-center justify-between">
                         <GraduationCap className="w-5 h-5 text-zinc-600 dark:text-zinc-400" />
                         {newSubjectType === 'Study and learn' && (
-                          <div className="w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px]">✓</div>
+                          <div className="w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px]">
+                            ✓
+                          </div>
                         )}
                       </div>
                       <div>
-                        <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Study and learn</p>
-                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Automated flashcards, quizzes & exam prep.</p>
+                        <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                          Study and learn
+                        </p>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                          Automated flashcards, quizzes & exam prep.
+                        </p>
                       </div>
                     </button>
                   </div>
@@ -1143,7 +776,7 @@ export default function Sidebar({
                       theme === 'dark'
                         ? '1px solid rgba(255,255,255,0.1)'
                         : '1px solid rgba(0,0,0,0.08)',
-                    fontFamily: "'Inter', sans-serif",
+                    fontFamily: 'var(--font-inter), sans-serif',
                   }}
                 >
                   {/* Header */}
@@ -1203,7 +836,8 @@ export default function Sidebar({
                           No notebooks created yet
                         </h4>
                         <p className="text-xs text-text-secondary mt-1 max-w-xs leading-relaxed">
-                          Create your first subject notebook to store lecture notes, flashcards, and quiz results.
+                          Create your first subject notebook to store lecture notes, flashcards, and
+                          quiz results.
                         </p>
                       </div>
                     )}
@@ -1230,13 +864,9 @@ export default function Sidebar({
                           className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border"
                           style={{
                             background:
-                              theme === 'dark'
-                                ? 'rgba(255,255,255,0.06)'
-                                : 'rgba(0,0,0,0.04)',
+                              theme === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
                             borderColor:
-                              theme === 'dark'
-                                ? 'rgba(255,255,255,0.1)'
-                                : 'rgba(0,0,0,0.08)',
+                              theme === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)',
                             color: theme === 'dark' ? '#d4d4d8' : '#52525b',
                           }}
                         >
@@ -1405,7 +1035,7 @@ export default function Sidebar({
                       theme === 'dark'
                         ? '1px solid rgba(255,255,255,0.1)'
                         : '1px solid rgba(0,0,0,0.1)',
-                    fontFamily: "'Inter', sans-serif",
+                    fontFamily: 'var(--font-inter), sans-serif',
                   }}
                 >
                   {' '}
@@ -1474,20 +1104,34 @@ export default function Sidebar({
                   className="w-full max-w-sm rounded-2xl p-6 shadow-2xl"
                   style={{
                     background: theme === 'dark' ? '#303030' : '#ffffff',
-                    border: theme === 'dark' ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.1)',
-                    fontFamily: "'Inter', sans-serif",
+                    border:
+                      theme === 'dark'
+                        ? '1px solid rgba(255,255,255,0.1)'
+                        : '1px solid rgba(0,0,0,0.1)',
+                    fontFamily: 'var(--font-inter), sans-serif',
                   }}
                   onClick={(event) => event.stopPropagation()}
                 >
                   <div className="mb-3 flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl" style={{ background: 'rgba(239,68,68,0.12)' }}>
+                    <div
+                      className="flex h-10 w-10 items-center justify-center rounded-2xl"
+                      style={{ background: 'rgba(239,68,68,0.12)' }}
+                    >
                       <Trash2 size={18} style={{ color: '#ef4444' }} />
                     </div>
-                    <p id="clear-chats-title" className="text-sm font-bold" style={{ color: theme === 'dark' ? '#ffffff' : '#111111' }}>
+                    <p
+                      id="clear-chats-title"
+                      className="text-sm font-bold"
+                      style={{ color: theme === 'dark' ? '#ffffff' : '#111111' }}
+                    >
                       Clear all chats?
                     </p>
                   </div>
-                  <p id="clear-chats-description" className="mb-5 text-sm" style={{ color: '#a1a1aa' }}>
+                  <p
+                    id="clear-chats-description"
+                    className="mb-5 text-sm"
+                    style={{ color: '#a1a1aa' }}
+                  >
                     Are you sure you want to delete all your chats? This action cannot be undone.
                   </p>
                   <div className="flex gap-3">
@@ -1495,7 +1139,11 @@ export default function Sidebar({
                       type="button"
                       onClick={() => setConfirmClearChats(false)}
                       className="h-10 flex-1 rounded-xl border text-sm font-semibold transition hover:opacity-80"
-                      style={{ borderColor: theme === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)', color: theme === 'dark' ? '#d4d4d8' : '#3f3f46' }}
+                      style={{
+                        borderColor:
+                          theme === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)',
+                        color: theme === 'dark' ? '#d4d4d8' : '#3f3f46',
+                      }}
                     >
                       Cancel
                     </button>
@@ -1509,7 +1157,10 @@ export default function Sidebar({
                         setConfirmClearChats(false);
                       }}
                       className="h-10 flex-1 rounded-xl text-sm font-bold text-white transition hover:brightness-95"
-                      style={{ background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)', boxShadow: '0 4px 16px rgba(239,68,68,0.3)' }}
+                      style={{
+                        background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+                        boxShadow: '0 4px 16px rgba(239,68,68,0.3)',
+                      }}
                     >
                       Delete all chats
                     </button>

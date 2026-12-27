@@ -7,7 +7,9 @@ import { ChatHistoryItem, ChatMessage } from '@/lib/chatHistory';
  */
 export async function fetchUserNotebooks(): Promise<SubjectNotebook[]> {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return [];
 
   const { data, error } = await supabase
@@ -28,23 +30,23 @@ export async function fetchUserNotebooks(): Promise<SubjectNotebook[]> {
  */
 export async function syncUserNotebook(subject: string, notebook: SubjectNotebook) {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return null;
 
   const id = `${user.id}-${subject.toLowerCase().replace(/\s+/g, '-')}`;
 
-  const { data, error } = await supabase
-    .from('user_notebooks')
-    .upsert(
-      {
-        id,
-        user_id: user.id,
-        subject,
-        notebook_data: notebook,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'id' }
-    );
+  const { data, error } = await supabase.from('user_notebooks').upsert(
+    {
+      id,
+      user_id: user.id,
+      subject,
+      notebook_data: notebook,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'id' }
+  );
 
   if (error) console.error('Error syncing notebook to Supabase:', error);
   return data;
@@ -55,7 +57,9 @@ export async function syncUserNotebook(subject: string, notebook: SubjectNoteboo
  */
 export async function fetchUserSubjects(): Promise<Subject[]> {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return [];
 
   const { data, error } = await supabase
@@ -77,19 +81,19 @@ export async function fetchUserSubjects(): Promise<Subject[]> {
  */
 export async function syncUserSubjects(subjects: Subject[]) {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data, error } = await supabase
-    .from('user_subjects')
-    .upsert(
-      {
-        user_id: user.id,
-        subjects,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'user_id' }
-    );
+  const { data, error } = await supabase.from('user_subjects').upsert(
+    {
+      user_id: user.id,
+      subjects,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'user_id' }
+  );
 
   if (error) console.error('Error syncing subjects to Supabase:', error);
   return data;
@@ -100,7 +104,9 @@ export async function syncUserSubjects(subjects: Subject[]) {
  */
 export async function fetchChatSessions(): Promise<ChatHistoryItem[]> {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return [];
 
   const { data, error } = await supabase
@@ -122,7 +128,9 @@ export async function fetchChatSessions(): Promise<ChatHistoryItem[]> {
  */
 export async function fetchChatTranscript(sessionId: string): Promise<ChatMessage[]> {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return [];
 
   const { data, error } = await supabase
@@ -145,24 +153,24 @@ export async function fetchChatTranscript(sessionId: string): Promise<ChatMessag
  */
 export async function saveChatSession(session: ChatHistoryItem) {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data, error } = await supabase
-    .from('chat_sessions')
-    .upsert(
-      {
-        id: session.id,
-        user_id: user.id,
-        title: session.title,
-        subject: session.subject || null,
-        unit: session.unit || null,
-        mode: session.mode || 'sprint',
-        timestamp: session.timestamp,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'id' }
-    );
+  const { data, error } = await supabase.from('chat_sessions').upsert(
+    {
+      id: session.id,
+      user_id: user.id,
+      title: session.title,
+      subject: session.subject || null,
+      unit: session.unit || null,
+      mode: session.mode || 'sprint',
+      timestamp: session.timestamp,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'id' }
+  );
 
   if (error) console.error('Error saving chat session:', error);
   return data;
@@ -173,20 +181,20 @@ export async function saveChatSession(session: ChatHistoryItem) {
  */
 export async function saveChatTranscript(sessionId: string, messages: ChatMessage[]) {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data, error } = await supabase
-    .from('chat_transcripts')
-    .upsert(
-      {
-        id: sessionId,
-        user_id: user.id,
-        messages,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'id' }
-    );
+  const { data, error } = await supabase.from('chat_transcripts').upsert(
+    {
+      id: sessionId,
+      user_id: user.id,
+      messages,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'id' }
+  );
 
   if (error) console.error('Error saving chat transcript:', error);
   return data;
@@ -197,7 +205,9 @@ export async function saveChatTranscript(sessionId: string, messages: ChatMessag
  */
 export async function deleteChatSession(sessionId: string) {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return null;
 
   const { error: sessionErr } = await supabase
@@ -217,4 +227,3 @@ export async function deleteChatSession(sessionId: string) {
 
   return !sessionErr && !transcriptErr;
 }
-

@@ -1,8 +1,7 @@
-import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowLeft, Shield, Lock, FileText, Mail, MapPin, Phone } from 'lucide-react';
+import { ArrowLeft, Shield, Mail, MapPin, Phone } from 'lucide-react';
 import PublicFooter from '@/components/PublicFooter';
 import Breadcrumbs from '@/components/Breadcrumbs';
 
@@ -73,7 +72,8 @@ export default function PrivacyPolicyPage() {
             Privacy Policy
           </h1>
           <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-            Effective Date: {lastUpdated} • Applicable globally to all e-Mate AI platforms and services
+            Effective Date: {lastUpdated} • Applicable globally to all e-Mate AI platforms and
+            services
           </p>
         </div>
 
@@ -84,7 +84,11 @@ export default function PrivacyPolicyPage() {
               1. Overview & Commitment
             </h2>
             <p>
-              e-Mate AI Technologies (&quot;e-Mate AI&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;) is deeply committed to safeguarding student and educator privacy. This Privacy Policy details our practices concerning data collection, storage, processing, and protection when you interact with our AI study workspace, flashcard generator, practice tests, and notebook services.
+              e-Mate AI Technologies (&quot;e-Mate AI&quot;, &quot;we&quot;, &quot;us&quot;, or
+              &quot;our&quot;) is deeply committed to safeguarding student and educator privacy.
+              This Privacy Policy details our practices concerning data collection, storage,
+              processing, and protection when you interact with our AI study workspace, flashcard
+              generator, practice tests, and notebook services.
             </p>
           </section>
 
@@ -94,16 +98,21 @@ export default function PrivacyPolicyPage() {
             </h2>
             <ul className="list-disc pl-5 space-y-1.5">
               <li>
-                <strong>Account Credentials:</strong> Email address, display name, and authentication tokens (via Supabase Authentication or Google OAuth).
+                <strong>Account Credentials:</strong> Email address, display name, and
+                authentication tokens (via Supabase Authentication or Google OAuth).
               </li>
               <li>
-                <strong>Academic Study Inputs:</strong> Syllabus documents, textbook notes, uploaded PDF materials, user chat prompts, and active recall quiz results.
+                <strong>Academic Study Inputs:</strong> Syllabus documents, textbook notes, uploaded
+                PDF materials, user chat prompts, and active recall quiz results.
               </li>
               <li>
-                <strong>Technical Telemetry:</strong> Device type, browser characteristics, IP address, general geographic region, session duration, and latency metrics.
+                <strong>Technical Telemetry:</strong> Device type, browser characteristics, IP
+                address, general geographic region, session duration, and latency metrics.
               </li>
               <li>
-                <strong>Transaction Records:</strong> For paid tiers, payment identifiers and transaction receipts managed via our certified payment gateway partners (e.g. Razorpay). We do not store raw credit/debit card numbers.
+                <strong>Transaction Records:</strong> For paid tiers, payment identifiers and
+                transaction receipts managed via our certified payment gateway partners (e.g.
+                Razorpay). We do not store raw credit/debit card numbers.
               </li>
             </ul>
           </section>
@@ -113,7 +122,8 @@ export default function PrivacyPolicyPage() {
               3. How We Use Academic Data & AI Training Policy
             </h2>
             <p>
-              <strong>We do not sell your personal data or study notes to third parties.</strong> Your uploaded notes, transcripts, and quiz histories are utilized solely to:
+              <strong>We do not sell your personal data or study notes to third parties.</strong>{' '}
+              Your uploaded notes, transcripts, and quiz histories are utilized solely to:
             </p>
             <ul className="list-disc pl-5 space-y-1.5">
               <li>Synthesize relevant study flashcards and practice test questions.</li>
@@ -122,7 +132,9 @@ export default function PrivacyPolicyPage() {
               <li>Diagnose operational errors and protect against abuse.</li>
             </ul>
             <p>
-              Uploaded study materials are processed securely via encrypted API endpoints through partner AI models (e.g., OpenRouter, Gemini, Claude) with zero data-retention agreements for model training.
+              Uploaded study materials are processed securely via encrypted API endpoints through
+              partner AI models (e.g., OpenRouter, Gemini, Claude) with zero data-retention
+              agreements for model training.
             </p>
           </section>
 
@@ -131,7 +143,10 @@ export default function PrivacyPolicyPage() {
               4. Cookies and Local Storage
             </h2>
             <p>
-              e-Mate AI uses essential cookies and browser LocalStorage to retain your logged-in state, active subject notebook, selected UI theme (light/dark mode), and cookie consent preferences. You can manage or revoke cookie choices at any time via the cookie banner or your browser settings.
+              e-Mate AI uses essential cookies and browser LocalStorage to retain your logged-in
+              state, active subject notebook, selected UI theme (light/dark mode), and cookie
+              consent preferences. You can manage or revoke cookie choices at any time via the
+              cookie banner or your browser settings.
             </p>
           </section>
 
@@ -140,7 +155,10 @@ export default function PrivacyPolicyPage() {
               5. Data Security & Retention
             </h2>
             <p>
-              We implement industry-standard AES-256 bit encryption at rest and TLS 1.3 in transit. You retain the absolute right to delete individual notebooks, chat history sessions, or request complete account erasure at any time via Settings or by reaching out to our support team.
+              We implement industry-standard AES-256 bit encryption at rest and TLS 1.3 in transit.
+              You retain the absolute right to delete individual notebooks, chat history sessions,
+              or request complete account erasure at any time via Settings or by reaching out to our
+              support team.
             </p>
           </section>
 
@@ -149,7 +167,9 @@ export default function PrivacyPolicyPage() {
               6. Student Rights & International Compliance
             </h2>
             <p>
-              Depending on your jurisdiction, you may have rights under GDPR (Europe), CCPA (California), or the Digital Personal Data Protection Act (India), including rights to access, rectify, port, or erase your personal information.
+              Depending on your jurisdiction, you may have rights under GDPR (Europe), CCPA
+              (California), or the Digital Personal Data Protection Act (India), including rights to
+              access, rectify, port, or erase your personal information.
             </p>
           </section>
 
@@ -160,42 +180,57 @@ export default function PrivacyPolicyPage() {
               7. Contact Us & Data Protection Officer
             </h2>
             <p className="text-xs text-zinc-600 dark:text-zinc-400">
-              For any questions regarding this Privacy Policy, your study data, or to exercise your privacy rights, please contact our legal and support team:
+              For any questions regarding this Privacy Policy, your study data, or to exercise your
+              privacy rights, please contact our legal and support team:
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 text-xs">
               <div className="space-y-1">
-                <span className="font-semibold text-zinc-900 dark:text-white block">Corporate Office</span>
+                <span className="font-semibold text-zinc-900 dark:text-white block">
+                  Corporate Office
+                </span>
                 <div className="flex items-start gap-1.5 text-zinc-600 dark:text-zinc-400">
                   <MapPin size={14} className="text-blue-600 shrink-0 mt-0.5" />
-                  <span>e-Mate AI Technologies<br />Plot 42, Sector 18, Institutional Area<br />Gurugram, Delhi NCR 122015, India</span>
+                  <span>
+                    e-Mate AI Technologies
+                    <br />
+                    Plot 42, Sector 18, Institutional Area
+                    <br />
+                    Gurugram, Delhi NCR 122015, India
+                  </span>
                 </div>
               </div>
 
               <div className="space-y-1">
-                <span className="font-semibold text-zinc-900 dark:text-white block">Official Email</span>
+                <span className="font-semibold text-zinc-900 dark:text-white block">
+                  Official Email
+                </span>
                 <div className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
                   <Mail size={14} className="text-blue-600 shrink-0" />
-                  <a href="mailto:support@emate.live" className="hover:underline text-blue-600 dark:text-blue-400">
+                  <a
+                    href="mailto:support@emate.live"
+                    className="hover:underline text-blue-600 dark:text-blue-400"
+                  >
                     support@emate.live
                   </a>
                 </div>
-                <div className="text-[11px] text-zinc-500">
-                  Direct: isachinbisht@gmail.com
-                </div>
+                <div className="text-[11px] text-zinc-500">Direct: isachinbisht@gmail.com</div>
               </div>
 
               <div className="space-y-1">
-                <span className="font-semibold text-zinc-900 dark:text-white block">Direct Phone</span>
+                <span className="font-semibold text-zinc-900 dark:text-white block">
+                  Direct Phone
+                </span>
                 <div className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
                   <Phone size={14} className="text-blue-600 shrink-0" />
-                  <a href="tel:+918860911070" className="hover:underline text-zinc-800 dark:text-zinc-200">
+                  <a
+                    href="tel:+918860911070"
+                    className="hover:underline text-zinc-800 dark:text-zinc-200"
+                  >
                     +91 8860911070
                   </a>
                 </div>
-                <div className="text-[11px] text-zinc-500">
-                  Mon – Sat: 9:00 AM – 7:00 PM IST
-                </div>
+                <div className="text-[11px] text-zinc-500">Mon – Sat: 9:00 AM – 7:00 PM IST</div>
               </div>
             </div>
           </section>

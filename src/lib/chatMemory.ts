@@ -6,7 +6,8 @@ const REPEATED_PREFERENCE_RULES = [
   {
     id: 'beginner-friendly',
     label: 'beginner-friendly explanations that start with the basics',
-    pattern: /\b(beginner|from (the )?basics|start from scratch|like (i am|i'm|im) (a )?(kid|child)|assume i (know|understand) nothing|dont know anything|don't know anything)\b/i,
+    pattern:
+      /\b(beginner|from (the )?basics|start from scratch|like (i am|i'm|im) (a )?(kid|child)|assume i (know|understand) nothing|dont know anything|don't know anything)\b/i,
   },
   {
     id: 'detailed',
@@ -39,9 +40,14 @@ const REPEATED_PREFERENCE_RULES = [
 export function sanitizeUserPatternContext(value: unknown, maxCharacters = 1200): string {
   if (typeof value !== 'string') return '';
   const allowedLabels = REPEATED_PREFERENCE_RULES.map((rule) => rule.label);
-  const accepted = allowedLabels.filter((label) => value.includes(`- ${label}`)).map((label) => `- ${label}`);
+  const accepted = allowedLabels
+    .filter((label) => value.includes(`- ${label}`))
+    .map((label) => `- ${label}`);
   if (accepted.length === 0) return '';
-  return `Repeated preferences observed across past chats:\n${accepted.join('\n')}`.slice(0, maxCharacters);
+  return `Repeated preferences observed across past chats:\n${accepted.join('\n')}`.slice(
+    0,
+    maxCharacters
+  );
 }
 
 /**
@@ -70,13 +76,18 @@ export function buildRecurringUserPatternContext(
     }
   }
 
-  const repeated = REPEATED_PREFERENCE_RULES
-    .map((rule) => ({ rule, chats: counts.get(rule.id)?.size ?? 0 }))
+  const repeated = REPEATED_PREFERENCE_RULES.map((rule) => ({
+    rule,
+    chats: counts.get(rule.id)?.size ?? 0,
+  }))
     .filter(({ chats }) => chats >= 2)
     .sort((a, b) => b.chats - a.chats)
     .slice(0, 6)
     .map(({ rule }) => `- ${rule.label}`);
 
   if (repeated.length === 0) return '';
-  return `Repeated preferences observed across past chats:\n${repeated.join('\n')}`.slice(0, maxCharacters);
+  return `Repeated preferences observed across past chats:\n${repeated.join('\n')}`.slice(
+    0,
+    maxCharacters
+  );
 }

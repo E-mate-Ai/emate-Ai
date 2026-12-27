@@ -1,12 +1,8 @@
 'use client';
 
+import StudyExport from '@/components/StudyExport';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import type {
-  FlashcardDeck,
-  Flashcard,
-  RecallRating,
-  DeckProgress,
-} from '@/lib/flashcards/types';
+import type { FlashcardDeck, Flashcard, RecallRating, DeckProgress } from '@/lib/flashcards/types';
 import {
   getDeckProgress,
   recordCardRating,
@@ -30,13 +26,8 @@ import {
   PencilSquareIcon,
   EllipsisHorizontalIcon,
   ExclamationCircleIcon,
-  CheckCircleIcon,
-  SparklesIcon,
 } from '@heroicons/react/24/outline';
-import {
-  BookmarkIcon as BookmarkIconSolid,
-  CheckBadgeIcon,
-} from '@heroicons/react/24/solid';
+import { BookmarkIcon as BookmarkIconSolid } from '@heroicons/react/24/solid';
 
 interface FlashcardLearningViewProps {
   deck: FlashcardDeck;
@@ -262,7 +253,8 @@ export default function FlashcardLearningView({
             </div>
 
             <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed max-w-2xl font-normal">
-              {deck.topic || 'Master this subject with spaced-repetition active recall questions and verified figures.'}
+              {deck.topic ||
+                'Master this subject with spaced-repetition active recall questions and verified figures.'}
             </p>
 
             {/* Metadata row */}
@@ -284,6 +276,7 @@ export default function FlashcardLearningView({
 
           {/* Right Header CTAs */}
           <div className="flex items-center gap-2 shrink-0 relative">
+            <StudyExport deck={deck} />
             {onEditTopic && (
               <button
                 type="button"
@@ -367,7 +360,6 @@ export default function FlashcardLearningView({
 
       {/* ─── B. Study Workspace Panel with Floating 3D Orbital Rings (Matching References) ─── */}
       <div className="relative w-full rounded-[32px] sm:rounded-[36px] border border-zinc-200/90 dark:border-zinc-800/80 bg-white/70 dark:bg-zinc-900/40 p-6 sm:p-9 shadow-sm backdrop-blur-xs flex flex-col items-center overflow-hidden">
-
         {/* 3D Orbital Rings in the background behind the card (Matching Screenshot Atmosphere) */}
         <svg
           className="pointer-events-none absolute w-[120%] max-w-[660px] h-[360px] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-0 opacity-40 dark:opacity-20"
@@ -395,12 +387,26 @@ export default function FlashcardLearningView({
             strokeWidth="1.8"
           />
           <defs>
-            <linearGradient id="studyRing1" x1="40" y1="80" x2="560" y2="240" gradientUnits="userSpaceOnUse">
+            <linearGradient
+              id="studyRing1"
+              x1="40"
+              y1="80"
+              x2="560"
+              y2="240"
+              gradientUnits="userSpaceOnUse"
+            >
               <stop stopColor="#3b82f6" stopOpacity="0.4" />
               <stop offset="0.5" stopColor="#60a5fa" stopOpacity="0.8" />
               <stop offset="1" stopColor="#a855f7" stopOpacity="0.2" />
             </linearGradient>
-            <linearGradient id="studyRing2" x1="60" y1="220" x2="540" y2="100" gradientUnits="userSpaceOnUse">
+            <linearGradient
+              id="studyRing2"
+              x1="60"
+              y1="220"
+              x2="540"
+              y2="100"
+              gradientUnits="userSpaceOnUse"
+            >
               <stop stopColor="#818cf8" stopOpacity="0.2" />
               <stop offset="0.5" stopColor="#38bdf8" stopOpacity="0.75" />
               <stop offset="1" stopColor="#3b82f6" stopOpacity="0.2" />
@@ -512,9 +518,18 @@ export default function FlashcardLearningView({
             {/* Keyboard shortcut tips */}
             <div className="mt-2.5 text-center text-[10px] text-zinc-400">
               <span>Keys: </span>
-              <kbd className="rounded bg-zinc-100 dark:bg-zinc-800 px-1 py-0.5 font-mono text-[9px]">Space</kbd> flip •{' '}
-              <kbd className="rounded bg-zinc-100 dark:bg-zinc-800 px-1 py-0.5 font-mono text-[9px]">← / →</kbd> nav •{' '}
-              <kbd className="rounded bg-zinc-100 dark:bg-zinc-800 px-1 py-0.5 font-mono text-[9px]">1-4</kbd> rate recall
+              <kbd className="rounded bg-zinc-100 dark:bg-zinc-800 px-1 py-0.5 font-mono text-[9px]">
+                Space
+              </kbd>{' '}
+              flip •{' '}
+              <kbd className="rounded bg-zinc-100 dark:bg-zinc-800 px-1 py-0.5 font-mono text-[9px]">
+                ← / →
+              </kbd>{' '}
+              nav •{' '}
+              <kbd className="rounded bg-zinc-100 dark:bg-zinc-800 px-1 py-0.5 font-mono text-[9px]">
+                1-4
+              </kbd>{' '}
+              rate recall
             </div>
           </div>
         ) : (
@@ -543,9 +558,7 @@ export default function FlashcardLearningView({
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
             <TrophyIcon className="h-6 w-6 stroke-[1.8]" />
           </div>
-          <h3 className="text-xl sm:text-2xl font-bold">
-            Deck Review Complete!
-          </h3>
+          <h3 className="text-xl sm:text-2xl font-bold">Deck Review Complete!</h3>
           <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
             You reviewed all {activeCards.length} cards in this session.
           </p>

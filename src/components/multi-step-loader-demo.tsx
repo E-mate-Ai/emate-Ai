@@ -1,6 +1,6 @@
-"use client";
-import React, { useState } from "react";
-import { MultiStepLoader as Loader } from "@/components/ui/multi-step-loader";
+'use client';
+import React, { useState } from 'react';
+import { MultiStepLoader as Loader } from '@/components/ui/multi-step-loader';
 
 const IconSquareRoundedX = ({ className }: { className?: string }) => (
   <svg
@@ -21,28 +21,28 @@ const IconSquareRoundedX = ({ className }: { className?: string }) => (
 
 const loadingStates = [
   {
-    text: "Buying a condo",
+    text: 'Buying a condo',
   },
   {
-    text: "Travelling in a flight",
+    text: 'Travelling in a flight',
   },
   {
-    text: "Meeting Tyler Durden",
+    text: 'Meeting Tyler Durden',
   },
   {
-    text: "He makes soap",
+    text: 'He makes soap',
   },
   {
-    text: "We goto a bar",
+    text: 'We goto a bar',
   },
   {
-    text: "Start a fight",
+    text: 'Start a fight',
   },
   {
-    text: "We like it",
+    text: 'We like it',
   },
   {
-    text: "Welcome to F**** C***",
+    text: 'Welcome to F**** C***',
   },
 ];
 
@@ -58,8 +58,7 @@ export default function MultiStepLoaderDemo() {
         onClick={() => setLoading(true)}
         className="bg-[#39C3EF] hover:bg-[#39C3EF]/90 text-black mx-auto text-sm md:text-base transition font-medium duration-200 h-10 rounded-lg px-8 flex items-center justify-center"
         style={{
-          boxShadow:
-            "0px -1px 0px 0px #ffffff40 inset, 0px 1px 0px 0px #ffffff40 inset",
+          boxShadow: '0px -1px 0px 0px #ffffff40 inset, 0px 1px 0px 0px #ffffff40 inset',
         }}
       >
         Click to load
@@ -76,4 +75,3 @@ export default function MultiStepLoaderDemo() {
     </div>
   );
 }
-

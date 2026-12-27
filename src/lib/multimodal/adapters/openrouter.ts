@@ -6,7 +6,6 @@ import {
   openRouterCompletion,
   openRouterCompletionStream,
   openRouterImageCompletion,
-  OpenRouterError,
 } from '@/lib/openrouter';
 import {
   ProviderAdapter,
@@ -22,9 +21,7 @@ export class OpenRouterProviderAdapter implements ProviderAdapter {
 
   private resolveApiKey(explicitKey?: string): string {
     const key =
-      explicitKey ||
-      process.env.OPENROUTER_SERVER_FREE_KEY ||
-      process.env.OPENROUTER_API_KEY;
+      explicitKey || process.env.OPENROUTER_SERVER_FREE_KEY || process.env.OPENROUTER_API_KEY;
 
     if (!key || key === 'your-openrouter-api-key-here') {
       throw new Error(
@@ -44,19 +41,19 @@ export class OpenRouterProviderAdapter implements ProviderAdapter {
 
     const messages = options.messages.map((m) => ({
       role: m.role,
-      content: m.content as any,
+      content: m.content,
     }));
 
     if (options.systemPrompt && messages[0]?.role !== 'system') {
       messages.unshift({ role: 'system', content: options.systemPrompt });
     }
 
-    const response = (await openRouterCompletion(apiKey, {
+    const response = await openRouterCompletion(apiKey, {
       model: targetModel,
       messages,
       temperature: options.temperature ?? 0.7,
       max_tokens: options.maxTokens ?? 2000,
-    })) as any;
+    });
 
     const text = response?.choices?.[0]?.message?.content || '';
     const usage = response?.usage
@@ -80,7 +77,7 @@ export class OpenRouterProviderAdapter implements ProviderAdapter {
 
     const messages = options.messages.map((m) => ({
       role: m.role,
-      content: m.content as any,
+      content: m.content,
     }));
 
     if (options.systemPrompt && messages[0]?.role !== 'system') {

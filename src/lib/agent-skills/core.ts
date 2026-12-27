@@ -54,7 +54,10 @@ export function parseSkillFrontmatter(id: SkillId, markdownHeader: string): Skil
   return { id, name, description, license, status };
 }
 
-export function parseSkillMarkdown(id: SkillId, markdown: string): {
+export function parseSkillMarkdown(
+  id: SkillId,
+  markdown: string
+): {
   description: SkillDescription;
   instructions: string;
 } {
@@ -69,27 +72,50 @@ export function matchSkillRequest(
   attachments: SkillAttachment[] = []
 ): SkillId | null {
   const text = userText.toLowerCase();
-  const hasImage = attachments.some((item) =>
-    item.mimeType?.startsWith('image/') || /^data:image\//i.test(item.data || '')
+  if (/^\s*\/web\s+/.test(text)) return 'web-research';
+  const hasImage = attachments.some(
+    (item) => item.mimeType?.startsWith('image/') || /^data:image\//i.test(item.data || '')
   );
   const hasDocumentText = attachments.some((item) => Boolean(item.text?.trim()));
 
-  if (hasImage && /image|picture|photo|screenshot|diagram|chart|what is|describe|explain|read|analy[sz]e/i.test(text)) {
+  if (
+    hasImage &&
+    /image|picture|photo|screenshot|diagram|chart|what is|describe|explain|read|analy[sz]e/i.test(
+      text
+    )
+  ) {
     return 'image-understanding';
   }
-  if (hasDocumentText && /analy[sz]|summari[sz]|explain|compare|outline|extract|review|key points|what does|based on|from (this|these|the) (file|document|notes)/i.test(text)) {
+  if (
+    hasDocumentText &&
+    /analy[sz]|summari[sz]|explain|compare|outline|extract|review|key points|what does|based on|from (this|these|the) (file|document|notes)/i.test(
+      text
+    )
+  ) {
     return 'document-analysis';
   }
-  if (/\b(search the web|web research|research online|latest sources|find sources|browse the web|current news)\b/i.test(text)) {
+  if (
+    /\b(search the web|web research|research online|latest sources|find sources|browse the web|current news)\b/i.test(
+      text
+    )
+  ) {
     return 'web-research';
   }
-  if (/\b(csv|spreadsheet|dataset|data analysis|analy[sz]e (these )?(numbers|data)|statistics|calculate the average|trend in this data)\b/i.test(text)) {
+  if (
+    /\b(csv|spreadsheet|dataset|data analysis|analy[sz]e (these )?(numbers|data)|statistics|calculate the average|trend in this data)\b/i.test(
+      text
+    )
+  ) {
     return 'data-analysis';
   }
   if (/\b(write|rewrite|edit|proofread|draft|polish|email|essay|report|tone)\b/i.test(text)) {
     return 'writing';
   }
-  if (/\b(code|coding|program|debug|typescript|javascript|python|sql|stack trace|compile error|refactor)\b/i.test(text)) {
+  if (
+    /\b(code|coding|program|debug|typescript|javascript|python|sql|stack trace|compile error|refactor)\b/i.test(
+      text
+    )
+  ) {
     return 'coding-assistance';
   }
   return null;

@@ -1,5 +1,4 @@
 import { openRouterCompletion } from '@/lib/openrouter';
-import { getFreeModelCascade } from '@/lib/modelConfig';
 import { getEducationalImage } from './imageService';
 import type {
   Flashcard,
@@ -26,13 +25,15 @@ interface RawGeneratedCard {
   difficulty?: string;
 }
 
-function extractContentText(response: any): string {
+function extractContentText(response: {
+  choices?: { message?: { content?: string | { text?: string } | { text?: string }[] } }[];
+}): string {
   const content = response?.choices?.[0]?.message?.content;
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) {
     return content
-      .filter((part: any) => part && typeof part.text === 'string')
-      .map((part: any) => part.text)
+      .filter((part) => part && typeof part.text === 'string')
+      .map((part) => part.text)
       .join('');
   }
   if (content && typeof content === 'object' && typeof content.text === 'string') {
@@ -42,13 +43,18 @@ function extractContentText(response: any): string {
 }
 
 /** Sanitize and parse JSON from model output with resilience for trailing commas and truncation */
-function extractJsonFromText(rawText: string): any {
+function extractJsonFromText(
+  rawText: string
+): { cards?: unknown[]; title?: string; subject?: string } | unknown[] {
   let cleaned = (rawText || '').trim();
   if (!cleaned) return null;
 
   // Strip code fences
   if (cleaned.startsWith('```')) {
-    cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+    cleaned = cleaned
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
   }
 
   // Direct parse attempt
@@ -77,7 +83,9 @@ function extractJsonFromText(rawText: string): any {
       const slice = cleaned.slice(startIdx, lastBrace + 1).replace(/,\s*([}\]])/g, '$1');
       try {
         return JSON.parse(slice);
-      } catch {}
+      } catch {
+        /* Optional operation, continue on failure. */
+      }
     }
   } else if (firstBracket !== -1) {
     startIdx = firstBracket;
@@ -86,14 +94,17 @@ function extractJsonFromText(rawText: string): any {
       const slice = cleaned.slice(startIdx, lastBracket + 1).replace(/,\s*([}\]])/g, '$1');
       try {
         return JSON.parse(slice);
-      } catch {}
+      } catch {
+        /* Optional operation, continue on failure. */
+      }
     }
   }
 
   // Resilient regex card extraction: recover all fully formed card objects
   try {
-    const cardMatches: any[] = [];
-    const cardBlockRegex = /\{[^{}]*"front"\s*:\s*"((?:[^"\\]|\\.)*)"[^{}]*"back"\s*:\s*"((?:[^"\\]|\\.)*)"[^{}]*\}/g;
+    const cardMatches: unknown[] = [];
+    const cardBlockRegex =
+      /\{[^{}]*"front"\s*:\s*"((?:[^"\\]|\\.)*)"[^{}]*"back"\s*:\s*"((?:[^"\\]|\\.)*)"[^{}]*\}/g;
     let match: RegExpExecArray | null;
     while ((match = cardBlockRegex.exec(cleaned)) !== null) {
       try {
@@ -101,12 +112,16 @@ function extractJsonFromText(rawText: string): any {
         if (cardObj.front && cardObj.back) {
           cardMatches.push(cardObj);
         }
-      } catch {}
+      } catch {
+        /* Optional operation, continue on failure. */
+      }
     }
     if (cardMatches.length > 0) {
       return { cards: cardMatches };
     }
-  } catch {}
+  } catch {
+    /* Optional operation, continue on failure. */
+  }
 
   return null;
 }
@@ -162,8 +177,8 @@ No markdown outside the JSON block. Every answer must feel like a helpful senior
 function generateStructuredCurriculumFallback(
   topic: string,
   count: number,
-  difficulty: FlashcardDifficulty,
-  mode: FlashcardLearningMode
+  _difficulty: FlashcardDifficulty,
+  _mode: FlashcardLearningMode
 ): { title: string; subject: string; cards: RawGeneratedCard[] } {
   const cleanTopic = topic.trim();
   const lower = cleanTopic.toLowerCase();
@@ -179,8 +194,10 @@ function generateStructuredCurriculumFallback(
         back: 'Neurons — the nerve cells that carry information around your body.',
         scientificName: 'Neuron Architecture',
         categoryPill: 'Cells',
-        explanation: 'A neuron has three parts: dendrites that receive signals, a cell body that processes them, and an axon that sends the signal forward. They communicate using tiny electrical pulses called action potentials.',
-        example: 'Motor neurons send the signal from your brain to your leg muscles when you kick a ball.',
+        explanation:
+          'A neuron has three parts: dendrites that receive signals, a cell body that processes them, and an axon that sends the signal forward. They communicate using tiny electrical pulses called action potentials.',
+        example:
+          'Motor neurons send the signal from your brain to your leg muscles when you kick a ball.',
         imageQuery: 'Neuron anatomy labeled diagram biology',
         tags: ['neuroscience', 'biology', 'cells'],
       },
@@ -189,8 +206,10 @@ function generateStructuredCurriculumFallback(
         back: 'Because axons are wrapped in a fatty coating called myelin, which speeds up the signal.',
         scientificName: 'Saltatory Conduction',
         categoryPill: 'Speed',
-        explanation: 'Myelin acts like insulation on a wire. It forces the electrical signal to jump between small gaps (Nodes of Ranvier) instead of travelling the whole length of the axon, making it much faster.',
-        example: 'In Multiple Sclerosis, myelin breaks down — which is why patients experience slowed or lost movement.',
+        explanation:
+          'Myelin acts like insulation on a wire. It forces the electrical signal to jump between small gaps (Nodes of Ranvier) instead of travelling the whole length of the axon, making it much faster.',
+        example:
+          'In Multiple Sclerosis, myelin breaks down — which is why patients experience slowed or lost movement.',
         imageQuery: 'Myelin sheath node of ranvier axon diagram',
         tags: ['myelin', 'axon', 'conduction'],
       },
@@ -199,8 +218,10 @@ function generateStructuredCurriculumFallback(
         back: 'Through a tiny gap called a synapse, using chemical messengers called neurotransmitters.',
         scientificName: 'Synaptic Transmission',
         categoryPill: 'Communication',
-        explanation: 'When a signal reaches the end of a neuron, it releases chemicals into the gap. The next neuron picks up those chemicals and continues the signal. It\'s like passing a relay baton.',
-        example: 'Acetylcholine crosses the synapse between a motor neuron and a muscle to make the muscle contract.',
+        explanation:
+          "When a signal reaches the end of a neuron, it releases chemicals into the gap. The next neuron picks up those chemicals and continues the signal. It's like passing a relay baton.",
+        example:
+          'Acetylcholine crosses the synapse between a motor neuron and a muscle to make the muscle contract.',
         imageQuery: 'Chemical synapse neurotransmitter vesicle diagram',
         tags: ['synapse', 'neurotransmitters'],
       },
@@ -209,8 +230,10 @@ function generateStructuredCurriculumFallback(
         back: 'The Central Nervous System (brain + spinal cord) and the Peripheral Nervous System (all other nerves).',
         scientificName: 'Systemic Neuroanatomy',
         categoryPill: 'Structure',
-        explanation: 'Think of it as a head office (CNS) and all the branch offices (PNS). The CNS makes decisions; the PNS carries instructions to and from the rest of the body.',
-        example: 'When you touch something hot, your PNS carries the pain signal to your spinal cord, which instantly sends a signal back to pull your hand away.',
+        explanation:
+          'Think of it as a head office (CNS) and all the branch offices (PNS). The CNS makes decisions; the PNS carries instructions to and from the rest of the body.',
+        example:
+          'When you touch something hot, your PNS carries the pain signal to your spinal cord, which instantly sends a signal back to pull your hand away.',
         imageQuery: 'Central and peripheral nervous system diagram labeled',
         tags: ['cns', 'pns', 'anatomy'],
       },
@@ -219,13 +242,19 @@ function generateStructuredCurriculumFallback(
         back: 'The sympathetic nervous system — it kicks in when you feel danger or stress.',
         scientificName: 'Autonomic Regulation',
         categoryPill: 'Response',
-        explanation: 'It increases your heart rate, slows digestion, and releases adrenaline so your body is ready to act fast. Its opposite, the parasympathetic system, calms you down afterward.',
-        example: 'Your heart races and palms sweat before an exam — that\'s the sympathetic system at work.',
+        explanation:
+          'It increases your heart rate, slows digestion, and releases adrenaline so your body is ready to act fast. Its opposite, the parasympathetic system, calms you down afterward.',
+        example:
+          "Your heart races and palms sweat before an exam — that's the sympathetic system at work.",
         imageQuery: 'Autonomic nervous system sympathetic parasympathetic diagram',
         tags: ['autonomic', 'sympathetic', 'stress'],
       },
     ];
-  } else if (lower.includes('deadlock') || lower.includes('operating system') || lower.includes('process')) {
+  } else if (
+    lower.includes('deadlock') ||
+    lower.includes('operating system') ||
+    lower.includes('process')
+  ) {
     subject = 'Operating Systems';
     cards = [
       {
@@ -233,18 +262,23 @@ function generateStructuredCurriculumFallback(
         back: 'Mutual Exclusion, Hold and Wait, No Preemption, and Circular Wait — all four must exist at the same time.',
         scientificName: 'Coffman Conditions',
         categoryPill: 'Deadlock',
-        explanation: 'If you break even one of these four conditions, deadlock becomes impossible. For example, if you force processes to release resources before requesting new ones, "Hold and Wait" is broken.',
-        example: 'Imagine two people each holding one chopstick and waiting for the other\'s — neither can eat. That\'s circular wait.',
+        explanation:
+          'If you break even one of these four conditions, deadlock becomes impossible. For example, if you force processes to release resources before requesting new ones, "Hold and Wait" is broken.',
+        example:
+          "Imagine two people each holding one chopstick and waiting for the other's — neither can eat. That's circular wait.",
         imageQuery: 'Deadlock circular wait process resource graph diagram',
         tags: ['os', 'concurrency', 'deadlock'],
       },
       {
-        front: 'What algorithm checks if giving a resource to a process will leave the system in a safe state?',
-        back: 'The Banker\'s Algorithm — it simulates the allocation before actually giving the resource.',
+        front:
+          'What algorithm checks if giving a resource to a process will leave the system in a safe state?',
+        back: "The Banker's Algorithm — it simulates the allocation before actually giving the resource.",
         scientificName: "Dijkstra's Banker's Algorithm",
         categoryPill: 'Avoidance',
-        explanation: 'The algorithm checks: "If I give this resource now, can all remaining processes still finish?" If yes, it\'s safe. If no process can finish with current available resources, the system is in an unsafe state.',
-        example: 'Like a bank that only lends money if it\'s sure all customers can eventually be repaid.',
+        explanation:
+          'The algorithm checks: "If I give this resource now, can all remaining processes still finish?" If yes, it\'s safe. If no process can finish with current available resources, the system is in an unsafe state.',
+        example:
+          "Like a bank that only lends money if it's sure all customers can eventually be repaid.",
         imageQuery: 'Bankers algorithm resource allocation matrix operating systems',
         tags: ['algorithms', 'bankers', 'os'],
       },
@@ -253,8 +287,10 @@ function generateStructuredCurriculumFallback(
         back: 'Prevention stops deadlock by design; avoidance checks at runtime before each resource request.',
         scientificName: 'Resource Management Strategy',
         categoryPill: 'Strategy',
-        explanation: 'Prevention builds rules into the system so a deadlock condition can never form (e.g. always request resources in a fixed order). Avoidance is more flexible — it allows requests but checks safety first.',
-        example: 'Prevention = no left turns on a road. Avoidance = traffic lights that check before letting cars cross.',
+        explanation:
+          'Prevention builds rules into the system so a deadlock condition can never form (e.g. always request resources in a fixed order). Avoidance is more flexible — it allows requests but checks safety first.',
+        example:
+          'Prevention = no left turns on a road. Avoidance = traffic lights that check before letting cars cross.',
         imageQuery: 'Resource allocation graph operating system deadlock cycle',
         tags: ['deadlock', 'prevention', 'avoidance'],
       },
@@ -263,13 +299,19 @@ function generateStructuredCurriculumFallback(
         back: 'If there is a cycle in the graph, there is a deadlock (for systems with single-instance resources).',
         scientificName: 'Resource Allocation Graph (RAG)',
         categoryPill: 'Detection',
-        explanation: 'Nodes are either processes or resources. Arrows show who is waiting for what. If following the arrows brings you back to where you started, that\'s a cycle — and a deadlock.',
+        explanation:
+          "Nodes are either processes or resources. Arrows show who is waiting for what. If following the arrows brings you back to where you started, that's a cycle — and a deadlock.",
         example: 'P1 → R1 → P2 → R2 → P1: each process waits for a resource held by the other.',
         imageQuery: 'Resource allocation graph cycle deadlock',
         tags: ['rag', 'graph', 'os'],
       },
     ];
-  } else if (lower.includes('normaliz') || lower.includes('database') || lower.includes('sql') || lower.includes('dbms')) {
+  } else if (
+    lower.includes('normaliz') ||
+    lower.includes('database') ||
+    lower.includes('sql') ||
+    lower.includes('dbms')
+  ) {
     subject = 'Database Systems';
     cards = [
       {
@@ -277,8 +319,10 @@ function generateStructuredCurriculumFallback(
         back: 'Every cell in the table must hold only one value — no lists, no groups.',
         scientificName: '1NF Atomicity Principle',
         categoryPill: 'Normalization',
-        explanation: 'Think of it as a strict rule: one box, one thing. If a cell has "Math, Science, English", that breaks 1NF. Each value must be split into its own row.',
-        example: 'Instead of one row with PhoneNumbers = "9876, 1234", create two rows, one for each number.',
+        explanation:
+          'Think of it as a strict rule: one box, one thing. If a cell has "Math, Science, English", that breaks 1NF. Each value must be split into its own row.',
+        example:
+          'Instead of one row with PhoneNumbers = "9876, 1234", create two rows, one for each number.',
         imageQuery: 'Database normalization 1NF 2NF 3NF schema diagram',
         tags: ['dbms', 'normalization', '1nf'],
       },
@@ -287,8 +331,10 @@ function generateStructuredCurriculumFallback(
         back: 'Partial dependency — where a non-key column depends on only part of a composite primary key.',
         scientificName: '2NF Full Dependency',
         categoryPill: 'Normalization',
-        explanation: 'If your primary key is two columns combined, every other column must need BOTH of them, not just one. If a column only needs one part of the key, it belongs in a separate table.',
-        example: 'Primary key = (OrderID, ProductID). If ProductName only depends on ProductID, move it to a Products table.',
+        explanation:
+          'If your primary key is two columns combined, every other column must need BOTH of them, not just one. If a column only needs one part of the key, it belongs in a separate table.',
+        example:
+          'Primary key = (OrderID, ProductID). If ProductName only depends on ProductID, move it to a Products table.',
         imageQuery: 'Second normal form partial functional dependency diagram',
         tags: ['2nf', 'dependencies', 'sql'],
       },
@@ -297,7 +343,8 @@ function generateStructuredCurriculumFallback(
         back: 'Transitive dependency — where a non-key column depends on another non-key column instead of the primary key.',
         scientificName: '3NF Transitive Invariance',
         categoryPill: 'Normalization',
-        explanation: 'In 3NF, every column must depend directly on the primary key, nothing in between. If column A determines column B, and B determines C, then C is transitively dependent on A — that must be removed.',
+        explanation:
+          'In 3NF, every column must depend directly on the primary key, nothing in between. If column A determines column B, and B determines C, then C is transitively dependent on A — that must be removed.',
         example: 'StudentID → DeptCode → DeptName: move DeptName to a separate Departments table.',
         imageQuery: 'Third normal form transitive dependency database diagram',
         tags: ['3nf', 'transitive', 'dbms'],
@@ -307,13 +354,20 @@ function generateStructuredCurriculumFallback(
         back: 'In BCNF, every column must depend on a superkey — no exceptions, even for prime attributes.',
         scientificName: 'Boyce-Codd Normal Form (BCNF)',
         categoryPill: 'Normalization',
-        explanation: '3NF has a small loophole: it allows a dependency if the dependent column is part of a key. BCNF closes that loophole completely. Every determinant (left side of a dependency) must be a superkey.',
-        example: 'If two candidate keys overlap and one determines part of the other, 3NF allows it but BCNF does not.',
+        explanation:
+          '3NF has a small loophole: it allows a dependency if the dependent column is part of a key. BCNF closes that loophole completely. Every determinant (left side of a dependency) must be a superkey.',
+        example:
+          'If two candidate keys overlap and one determines part of the other, 3NF allows it but BCNF does not.',
         imageQuery: 'BCNF vs 3NF database normalization diagram',
         tags: ['bcnf', 'superkey', 'dbms'],
       },
     ];
-  } else if (lower.includes('nlp') || lower.includes('artificial intelligence') || lower.includes('transformer') || lower.includes('llm')) {
+  } else if (
+    lower.includes('nlp') ||
+    lower.includes('artificial intelligence') ||
+    lower.includes('transformer') ||
+    lower.includes('llm')
+  ) {
     subject = 'Artificial Intelligence & NLP';
     cards = [
       {
@@ -321,8 +375,10 @@ function generateStructuredCurriculumFallback(
         back: 'Self-attention helps the model understand how different words in a sentence relate to each other.',
         scientificName: 'Scaled Dot-Product Attention',
         categoryPill: 'Attention',
-        explanation: 'For each word, it calculates a score against every other word. Higher score = more attention. The formula is: Attention(Q, K, V) = softmax(QKᵀ / √dₖ) · V. Q = what you\'re looking for, K = what each word offers, V = the actual content passed forward.',
-        example: 'In "Riya lost her book because she was careless," attention helps the model connect "she" with "Riya."',
+        explanation:
+          "For each word, it calculates a score against every other word. Higher score = more attention. The formula is: Attention(Q, K, V) = softmax(QKᵀ / √dₖ) · V. Q = what you're looking for, K = what each word offers, V = the actual content passed forward.",
+        example:
+          'In "Riya lost her book because she was careless," attention helps the model connect "she" with "Riya."',
         imageQuery: 'Transformer self-attention mechanism scaled dot product diagram',
         tags: ['transformers', 'attention', 'nlp'],
       },
@@ -331,8 +387,10 @@ function generateStructuredCurriculumFallback(
         back: 'BPE breaks words into smaller reusable pieces (subwords), so it can handle words it has never seen before.',
         scientificName: 'Byte-Pair Encoding (BPE)',
         categoryPill: 'Tokenization',
-        explanation: 'Instead of memorising every possible word, BPE learns common word-parts. Unfamiliar words get split into known pieces. This keeps the vocabulary small while covering almost any input.',
-        example: '"unbreakable" → "un" + "break" + "able". The model knows each piece, even if it never saw "unbreakable" in training.',
+        explanation:
+          'Instead of memorising every possible word, BPE learns common word-parts. Unfamiliar words get split into known pieces. This keeps the vocabulary small while covering almost any input.',
+        example:
+          '"unbreakable" → "un" + "break" + "able". The model knows each piece, even if it never saw "unbreakable" in training.',
         imageQuery: 'Byte pair encoding tokenization NLP subword diagram',
         tags: ['bpe', 'tokenization', 'llm'],
       },
@@ -341,8 +399,10 @@ function generateStructuredCurriculumFallback(
         back: 'Because self-attention processes all words at once and has no built-in sense of word order.',
         scientificName: 'Positional Encoding Vectors',
         categoryPill: 'Architecture',
-        explanation: 'Self-attention treats "cat sat mat" and "mat cat sat" the same without positional encoding. To fix this, a position-based number is added to each word\'s representation before processing.',
-        example: 'Like numbering seats in a cinema — the seat number tells you where you are, even if everyone arrived at once.',
+        explanation:
+          'Self-attention treats "cat sat mat" and "mat cat sat" the same without positional encoding. To fix this, a position-based number is added to each word\'s representation before processing.',
+        example:
+          'Like numbering seats in a cinema — the seat number tells you where you are, even if everyone arrived at once.',
         imageQuery: 'Transformer positional encoding sine cosine diagram',
         tags: ['positional-encoding', 'transformers', 'architecture'],
       },
@@ -487,7 +547,6 @@ function generateStructuredCurriculumFallback(
   };
 }
 
-
 /**
  * Generate a complete visual flashcard deck:
  * 1. Queries OpenRouter with resilient, ultra-fast free models (Liquid LFM, Cohere, Nemotron)
@@ -521,7 +580,9 @@ export async function generateFlashcardDeck(
     const userContent = [
       `Generate ${count} ${difficulty} flashcards for topic: "${topic}".`,
       request.subject ? `Subject: ${request.subject}` : '',
-      request.studyMaterial ? `Reference notes / study material:\n${request.studyMaterial.slice(0, 3000)}` : '',
+      request.studyMaterial
+        ? `Reference notes / study material:\n${request.studyMaterial.slice(0, 3000)}`
+        : '',
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -535,20 +596,20 @@ export async function generateFlashcardDeck(
           setTimeout(() => reject(new Error('Model generation timed out')), 18000)
         );
 
-        const response = (await Promise.race([
+        const response = await Promise.race([
           openRouterCompletion(apiKey, {
             model,
             fallbackModels: [],
             messages: [
               { role: 'system', content: systemPrompt },
-              { role: 'user', content: userContent },
+              { role: 'user' as const, content: userContent },
             ],
             temperature: 0.25,
             max_tokens: tokenBudget,
             extraBody: { reasoning: { exclude: true } },
           }),
           timeoutPromise,
-        ])) as any;
+        ]);
 
         const rawText = extractContentText(response);
         const parsed = extractJsonFromText(rawText);
@@ -557,17 +618,26 @@ export async function generateFlashcardDeck(
           const extractedList = Array.isArray(parsed)
             ? parsed
             : Array.isArray(parsed.cards)
-            ? parsed.cards
-            : [];
+              ? parsed.cards
+              : [];
           if (extractedList.length > 0) {
             rawCards = extractedList;
-            if (typeof parsed.title === 'string' && parsed.title.trim()) title = parsed.title.trim();
-            if (typeof parsed.subject === 'string' && parsed.subject.trim()) subject = parsed.subject.trim();
+            if (!Array.isArray(parsed) && typeof parsed.title === 'string' && parsed.title.trim())
+              title = parsed.title.trim();
+            if (
+              !Array.isArray(parsed) &&
+              typeof parsed.subject === 'string' &&
+              parsed.subject.trim()
+            )
+              subject = parsed.subject.trim();
             break;
           }
         }
-      } catch (err: any) {
-        console.warn(`[generatorService] Candidate model ${model} failed, trying next:`, err?.message);
+      } catch (err) {
+        console.warn(
+          `[generatorService] Candidate model ${model} failed, trying next:`,
+          err?.message
+        );
       }
     }
   }
@@ -603,8 +673,7 @@ export async function generateFlashcardDeck(
     seenFronts.add(normalizedFront);
 
     const imageQuery =
-      raw.imageQuery?.trim() ||
-      `${topic} ${raw.scientificName || front} educational diagram`;
+      raw.imageQuery?.trim() || `${topic} ${raw.scientificName || front} educational diagram`;
 
     validCards.push({
       id: `card_${Date.now()}_${validCards.length + 1}`,

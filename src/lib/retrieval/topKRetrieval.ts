@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RetrievedChunk } from '@/lib/prompts';
-import { generateEmbedding } from './embeddings';
+import { generateEmbeddings } from './embeddings';
 import { searchSimilarChunks } from './vectorSearch';
 import { rerankChunks, type RerankOptions } from './reranker';
 import { classifyQueryIntent, type QueryIntent } from './queryClassifier';
@@ -114,8 +114,8 @@ export async function retrieveAndRerankChunks(
 
       if (docsWithSummaries && docsWithSummaries.length > 0) {
         const summaryChunks: RetrievedChunk[] = docsWithSummaries
-          .filter((d: any) => d.summary && d.summary.trim().length > 10)
-          .map((d: any) => ({
+          .filter((d) => d.summary && d.summary.trim().length > 10)
+          .map((d) => ({
             id: `summary_${d.id}`,
             source: d.file_name || 'Document Overview',
             pageOrSection: 'Document Summary',
@@ -132,9 +132,10 @@ export async function retrieveAndRerankChunks(
           // Fetch up to 2 specific anchor chunks to complement the summary
           let anchorChunks: RetrievedChunk[] = [];
           try {
-            const queryEmbedding = await generateEmbedding(query.trim());
+            const queryVector = await generateEmbeddings([query.trim()]);
             const candidates = await searchSimilarChunks({
-              queryEmbedding,
+              queryEmbedding: queryVector.embeddings[0],
+              provider: queryVector.provider,
               matchCount: 2,
               filterDocumentId,
               filterUserId,
@@ -149,7 +150,7 @@ export async function retrieveAndRerankChunks(
           const combinedChunks = [...summaryChunks, ...anchorChunks];
           const executionTimeMs = Date.now() - startTime;
 
-          console.log(
+          console.info(
             `[Retrieval Strategy] 📑 Summarize-then-Retrieve served ${summaryChunks.length} summary block(s) + ${anchorChunks.length} anchor chunk(s) in ${executionTimeMs}ms`
           );
 
@@ -167,15 +168,19 @@ export async function retrieveAndRerankChunks(
         }
       }
     } catch (err) {
-      console.warn('[TopK Retrieval] Document summary fetch failed, proceeding with fine-grained retrieval:', err);
+      console.warn(
+        '[TopK Retrieval] Document summary fetch failed, proceeding with fine-grained retrieval:',
+        err
+      );
     }
   }
 
   // 3. Narrow Path: Dense pgvector retrieval + hybrid re-ranking
-  const queryEmbedding = await generateEmbedding(query.trim());
+  const queryVector = await generateEmbeddings([query.trim()]);
 
-  const candidates = await searchSimilarChunks({
-    queryEmbedding,
+  let candidates = await searchSimilarChunks({
+    queryEmbedding: queryVector.embeddings[0],
+    provider: queryVector.provider,
     matchCount: enableReranking ? candidateK : k,
     filterDocumentId,
     filterUserId,
@@ -183,9 +188,39 @@ export async function retrieveAndRerankChunks(
     supabaseClient,
   });
 
+  // Older uploads or a provider outage can leave no compatible vectors.
+  // Search actual words under the same authenticated user and document scope.
+  const terms = Array.from(new Set(query.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []))
+    .filter(
+      (term) =>
+        !['the', 'what', 'how', 'does', 'explain', 'and', 'for', 'are', 'from'].includes(term)
+    )
+    .slice(0, 8);
+  let lexicalOnly = false;
+  if (!candidates.length && filterUserId && terms.length) {
+    const db = supabaseClient || (await createSupabaseServer());
+    let lookup = db
+      .from('document_chunks')
+      .select('id,source,text,page_or_section,metadata,documents!inner(subject)')
+      .eq('user_id', filterUserId)
+      .textSearch('text', terms.join(' | '), { config: 'simple' });
+    if (filterDocumentId) lookup = lookup.eq('document_id', filterDocumentId);
+    if (filterSubject) lookup = lookup.eq('documents.subject', filterSubject);
+    const { data } = await lookup.limit(candidateK).abortSignal(AbortSignal.timeout(2000));
+    candidates = (data || []).map((row) => ({
+      id: row.id,
+      source: row.source,
+      text: row.text,
+      pageOrSection: row.page_or_section,
+      metadata: row.metadata,
+      relevanceScore: 0,
+    }));
+    lexicalOnly = true;
+  }
   let finalChunks = candidates;
   if (enableReranking && candidates.length > 0) {
     finalChunks = rerankChunks(query, candidates, {
+      ...(lexicalOnly ? { vectorWeight: 0, lexicalWeight: 0.85 } : {}),
       ...rerankOptions,
       finalK: k,
     });
@@ -194,7 +229,7 @@ export async function retrieveAndRerankChunks(
   }
 
   const executionTimeMs = Date.now() - startTime;
-  console.log(
+  console.info(
     `[Retrieval Strategy] 🔍 Fine-Grained Retrieval (candidates: ${candidates.length} → top-${finalChunks.length}) served in ${executionTimeMs}ms`
   );
 

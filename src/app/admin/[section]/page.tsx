@@ -14,6 +14,7 @@ export const metadata: Metadata = {
 };
 
 const ADMIN_SECTIONS: AdminSection[] = [
+  'downloads',
   'activity',
   'users',
   'system-health',

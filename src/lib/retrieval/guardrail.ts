@@ -23,11 +23,7 @@ export interface GuardrailEvaluation {
   /** Effective confidence threshold used for evaluation */
   threshold: number;
   /** Diagnostic classification reason */
-  reason:
-    | 'CONFIDENT_RETRIEVAL'
-    | 'BROAD_SUMMARY_PATH'
-    | 'NO_CHUNKS'
-    | 'LOW_RELEVANCE_SCORE';
+  reason: 'CONFIDENT_RETRIEVAL' | 'BROAD_SUMMARY_PATH' | 'NO_CHUNKS' | 'LOW_RELEVANCE_SCORE';
 }
 
 /**
@@ -48,7 +44,10 @@ export function evaluateRetrievalConfidence(
   }
 
   // 1. Broad summary path uses verified document-level executive summaries
-  if (result.isSummarizedPath || result.queryIntent === 'BROAD_SUMMARY') {
+  if (
+    result.isSummarizedPath &&
+    result.chunks?.some((chunk) => chunk.metadata?.isDocumentSummary)
+  ) {
     return {
       isConfident: true,
       bestScore: 0.99,
@@ -59,8 +58,8 @@ export function evaluateRetrievalConfidence(
 
   // 2. Zero chunks retrieved
   if (!result.chunks || result.chunks.length === 0) {
-    console.log(
-      `[Hallucination Guardrail] ⚠️ No chunks retrieved for query "${result.query}". Triggering ungrounded fallback.`
+    console.info(
+      `[Hallucination Guardrail] ⚠️ No chunks retrieved. Triggering ungrounded fallback.`
     );
     return {
       isConfident: false,
@@ -72,14 +71,12 @@ export function evaluateRetrievalConfidence(
 
   // 3. Evaluate maximum hybrid relevance score across top retrieved chunks
   const bestScore = Math.max(
-    ...result.chunks.map((c) =>
-      typeof c.relevanceScore === 'number' ? c.relevanceScore : 0
-    )
+    ...result.chunks.map((c) => (typeof c.relevanceScore === 'number' ? c.relevanceScore : 0))
   );
 
   if (bestScore < threshold) {
-    console.log(
-      `[Hallucination Guardrail] ⚠️ Low retrieval confidence for query "${result.query}" (best score: ${bestScore.toFixed(
+    console.info(
+      `[Hallucination Guardrail] ⚠️ Low retrieval confidence (best score: ${bestScore.toFixed(
         3
       )} < threshold: ${threshold}). Triggering "not found in source" fallback.`
     );
@@ -91,8 +88,8 @@ export function evaluateRetrievalConfidence(
     };
   }
 
-  console.log(
-    `[Hallucination Guardrail] ✅ High retrieval confidence for query "${result.query}" (best score: ${bestScore.toFixed(
+  console.info(
+    `[Hallucination Guardrail] ✅ High retrieval confidence (best score: ${bestScore.toFixed(
       3
     )} >= threshold: ${threshold}).`
   );

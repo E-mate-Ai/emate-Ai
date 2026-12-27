@@ -9,7 +9,10 @@ export async function POST(req: Request) {
 
     const searchTarget = query || conceptName || topic;
     if (!searchTarget) {
-      return NextResponse.json({ error: 'Search query or concept name is required.' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Search query or concept name is required.' },
+        { status: 400 }
+      );
     }
 
     if (mode === 'browse') {
@@ -19,8 +22,11 @@ export async function POST(req: Request) {
 
     const image = await getEducationalImage(query || '', topic || 'General Science', conceptName);
     return NextResponse.json({ image }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[/api/flashcards/image-search] Error:', error);
-    return NextResponse.json({ error: error?.message || 'Failed to search educational image' }, { status: 500 });
+    return NextResponse.json(
+      { error: error?.message || 'Failed to search educational image' },
+      { status: 500 }
+    );
   }
 }

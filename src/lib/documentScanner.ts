@@ -5,7 +5,11 @@
  * - If normal document/report/prose -> converts to editable .docx model
  */
 
-import { parseTextToSpreadsheet, spreadsheetToMarkdown, type SpreadsheetData } from './spreadsheetExport';
+import {
+  parseTextToSpreadsheet,
+  spreadsheetToMarkdown,
+  type SpreadsheetData,
+} from './spreadsheetExport';
 
 export interface ScannedDocumentResult {
   detectedType: 'spreadsheet' | 'document';
@@ -27,15 +31,31 @@ export function detectIfSpreadsheetContent(
   const lowerText = text.toLowerCase();
 
   // 1. Direct file extension / mime match
-  if (['xls', 'xlsx', 'csv', 'tsv'].includes(ext) || lowerMime.includes('spreadsheet') || lowerMime.includes('excel') || lowerMime.includes('csv')) {
-    return { isSpreadsheet: true, confidence: 0.98, reason: 'File format indicates spreadsheet data' };
+  if (
+    ['xls', 'xlsx', 'csv', 'tsv'].includes(ext) ||
+    lowerMime.includes('spreadsheet') ||
+    lowerMime.includes('excel') ||
+    lowerMime.includes('csv')
+  ) {
+    return {
+      isSpreadsheet: true,
+      confidence: 0.98,
+      reason: 'File format indicates spreadsheet data',
+    };
   }
 
   // 2. High density of Markdown table syntax (| ... | ... |)
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
   const tableLines = lines.filter((l) => l.startsWith('|') && l.endsWith('|'));
   if (tableLines.length >= 3 && tableLines.length / Math.max(1, lines.length) > 0.25) {
-    return { isSpreadsheet: true, confidence: 0.92, reason: 'High density of tabular matrix structures' };
+    return {
+      isSpreadsheet: true,
+      confidence: 0.92,
+      reason: 'High density of tabular matrix structures',
+    };
   }
 
   // 3. Tabular CSV-like lines with numbers
@@ -43,8 +63,16 @@ export function detectIfSpreadsheetContent(
   const numbersCount = (text.match(/\b\d+(\.\d+)?\b/g) || []).length;
   const wordsCount = (text.match(/\b[a-zA-Z]{3,}\b/g) || []).length;
 
-  if (commaSeparatedLines.length >= 4 && numbersCount > 8 && numbersCount / Math.max(1, wordsCount) > 0.3) {
-    return { isSpreadsheet: true, confidence: 0.88, reason: 'Numeric tabular/CSV ledger format detected' };
+  if (
+    commaSeparatedLines.length >= 4 &&
+    numbersCount > 8 &&
+    numbersCount / Math.max(1, wordsCount) > 0.3
+  ) {
+    return {
+      isSpreadsheet: true,
+      confidence: 0.88,
+      reason: 'Numeric tabular/CSV ledger format detected',
+    };
   }
 
   // 4. Financial / spreadsheet keywords with tables
@@ -66,7 +94,11 @@ export function detectIfSpreadsheetContent(
   ];
   const matchedKeywords = spreadsheetKeywords.filter((kw) => lowerText.includes(kw));
   if (matchedKeywords.length >= 3 && (tableLines.length >= 2 || commaSeparatedLines.length >= 3)) {
-    return { isSpreadsheet: true, confidence: 0.85, reason: 'Financial / spreadsheet data terminology detected' };
+    return {
+      isSpreadsheet: true,
+      confidence: 0.85,
+      reason: 'Financial / spreadsheet data terminology detected',
+    };
   }
 
   return { isSpreadsheet: false, confidence: 0.9, reason: 'Standard narrative document structure' };
@@ -117,4 +149,3 @@ export function scanAndConvertDocument(
     documentMarkdown: formattedMarkdown,
   };
 }
-

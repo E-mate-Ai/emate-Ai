@@ -57,24 +57,28 @@ export default function WeakTopicsPanel() {
               <AlertTriangle size={16} strokeWidth={1.75} />
             </div>
             <p className="text-xs font-medium text-text-secondary">No weak topics identified yet</p>
-            <p className="text-[11px] text-text-muted mt-0.5">Complete a practice quiz to generate performance diagnostics.</p>
+            <p className="text-[11px] text-text-muted mt-0.5">
+              Complete a practice quiz to generate performance diagnostics.
+            </p>
           </div>
-        ) : WEAK_TOPICS.map((topic) => (
-          <div
-            key={topic.id}
-            className="p-3 rounded-lg glass-card-hover cursor-pointer transition-all duration-150"
-            style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}
-          >
-            <div className="flex items-start justify-between gap-2 mb-2">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-text-primary truncate">{topic.unit}</p>
-                <p className="text-xs text-text-muted mt-0.5">{topic.subject}</p>
+        ) : (
+          WEAK_TOPICS.map((topic) => (
+            <div
+              key={topic.id}
+              className="p-3 rounded-lg glass-card-hover cursor-pointer transition-all duration-150"
+              style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}
+            >
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-text-primary truncate">{topic.unit}</p>
+                  <p className="text-xs text-text-muted mt-0.5">{topic.subject}</p>
+                </div>
+                <span className="text-xs text-text-muted shrink-0">{topic.attempts} attempts</span>
               </div>
-              <span className="text-xs text-text-muted shrink-0">{topic.attempts} attempts</span>
+              <AccuracyBar value={topic.accuracy} />
             </div>
-            <AccuracyBar value={topic.accuracy} />
-          </div>
-        ))}
+          ))
+        )}
       </div>
     </div>
   );

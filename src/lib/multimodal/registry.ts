@@ -40,7 +40,8 @@ export const MASTER_MODEL_REGISTRY: UnifiedModelMetadata[] = [
     name: 'Auto (Task Optimized)',
     provider: 'openrouter',
     providerModelId: 'openrouter/free',
-    description: 'Automatically picks the optimal model based on your requested task (code, image, vision, text)',
+    description:
+      'Automatically picks the optimal model based on your requested task (code, image, vision, text)',
     badge: 'Smart Auto Router',
     category: 'Flagship',
     inputModalities: ['text', 'image'],
@@ -67,7 +68,8 @@ export const MASTER_MODEL_REGISTRY: UnifiedModelMetadata[] = [
     name: 'FLUX.1 Schnell',
     provider: 'openrouter',
     providerModelId: 'black-forest-labs/flux-1-schnell',
-    description: 'State-of-the-art 12B parameter visual synthesis engine for diagrams, charts, and illustrations',
+    description:
+      'State-of-the-art 12B parameter visual synthesis engine for diagrams, charts, and illustrations',
     badge: 'Image Gen • 12B',
     category: 'Other',
     inputModalities: ['text'],
@@ -142,7 +144,8 @@ export const MASTER_MODEL_REGISTRY: UnifiedModelMetadata[] = [
     name: 'Nemotron 3.5 Lightning',
     provider: 'openrouter',
     providerModelId: 'nvidia/nemotron-3.5-lightning:free',
-    description: 'Ultra-fast STEM reasoning and textbook analysis with massive 1,000,000 token context',
+    description:
+      'Ultra-fast STEM reasoning and textbook analysis with massive 1,000,000 token context',
     badge: '1M Context • Fast',
     category: 'NVIDIA',
     inputModalities: ['text'],
@@ -266,7 +269,8 @@ export const MASTER_MODEL_REGISTRY: UnifiedModelMetadata[] = [
     name: 'Dots3 Note Preview',
     provider: 'openrouter',
     providerModelId: 'dots-studio/dots-3-note-preview:free',
-    description: 'Mixture-of-experts model specialized in notes distillation, outlines, and document drafting',
+    description:
+      'Mixture-of-experts model specialized in notes distillation, outlines, and document drafting',
     badge: '512k Context • Notes',
     category: 'Other',
     inputModalities: ['text'],
@@ -339,12 +343,17 @@ export const MASTER_MODEL_REGISTRY: UnifiedModelMetadata[] = [
 export function getModelMetadata(modelId: string): UnifiedModelMetadata | undefined {
   if (!modelId) return undefined;
   return MASTER_MODEL_REGISTRY.find(
-    (m) => m.id.toLowerCase() === modelId.toLowerCase() || m.providerModelId.toLowerCase() === modelId.toLowerCase()
+    (m) =>
+      m.id.toLowerCase() === modelId.toLowerCase() ||
+      m.providerModelId.toLowerCase() === modelId.toLowerCase()
   );
 }
 
 /** Check if a model supports a specific output modality */
-export function modelSupportsOutput(model: UnifiedModelMetadata, modality: OutputModality): boolean {
+export function modelSupportsOutput(
+  model: UnifiedModelMetadata,
+  modality: OutputModality
+): boolean {
   return model.outputModalities.includes(modality);
 }
 
@@ -369,11 +378,14 @@ export function resolveModelForTask(
   fallbackOccurred: boolean;
   reason?: string;
 } {
-  const defaultModel = MASTER_MODEL_REGISTRY.find((m) => m.id === 'emate') || MASTER_MODEL_REGISTRY[0];
+  const defaultModel =
+    MASTER_MODEL_REGISTRY.find((m) => m.id === 'emate') || MASTER_MODEL_REGISTRY[0];
 
   // 1. Task: Image Generation
   if (taskType === 'image_generation') {
-    const fluxModel = MASTER_MODEL_REGISTRY.find((m) => m.id === 'black-forest-labs/flux-1-schnell')!;
+    const fluxModel = MASTER_MODEL_REGISTRY.find(
+      (m) => m.id === 'black-forest-labs/flux-1-schnell'
+    )!;
     if (requestedModelId && requestedModelId !== 'auto' && requestedModelId !== fluxModel.id) {
       const requested = getModelMetadata(requestedModelId);
       if (!requested?.capabilities.supportsImageGeneration) {
@@ -414,7 +426,8 @@ export function resolveModelForTask(
     if (requested) {
       // Validate code gen capability
       if (taskType === 'coding' && !requested.capabilities.supportsCodeGeneration) {
-        const codeModel = MASTER_MODEL_REGISTRY.find((m) => m.id === 'poolside/laguna-s-2.1:free') || defaultModel;
+        const codeModel =
+          MASTER_MODEL_REGISTRY.find((m) => m.id === 'poolside/laguna-s-2.1:free') || defaultModel;
         return {
           model: codeModel,
           fallbackOccurred: true,

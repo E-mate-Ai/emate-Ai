@@ -24,6 +24,9 @@ export function resolveOpenRouterKey(input: {
   }
 
   const header = input.authorizationHeader || input.xOpenRouterKey || '';
-  const normalized = header.trim().replace(/^Bearer\s+/i, '').trim();
+  const normalized = header
+    .trim()
+    .replace(/^Bearer\s+/i, '')
+    .trim();
   return normalized || input.serverKey?.trim() || undefined;
 }

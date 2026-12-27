@@ -4,9 +4,7 @@ import { updateSession } from '@/lib/supabase/middleware';
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const canonicalOrigin =
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    'https://emate.live';
+    process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://emate.live';
 
   // 1. Permanently redirect old preview/runs-on/www domains to canonical domain
   const host = request.headers.get('host') || '';
@@ -27,7 +25,10 @@ export async function middleware(request: NextRequest) {
   if (code && !pathname.startsWith('/auth/callback')) {
     const callbackUrl = new URL('/auth/callback', canonicalOrigin);
     callbackUrl.searchParams.set('code', code);
-    callbackUrl.searchParams.set('next', pathname.startsWith('/auth') ? '/ai-topper-chat' : pathname);
+    callbackUrl.searchParams.set(
+      'next',
+      pathname.startsWith('/auth') ? '/ai-topper-chat' : pathname
+    );
     return NextResponse.redirect(callbackUrl);
   }
 
@@ -73,8 +74,7 @@ export async function middleware(request: NextRequest) {
   const isAuthenticated = hasSupabaseAuth || hasNextAuth || hasOpenRouterKey;
   const isAllowedUser = isAuthenticated || isGuestMode;
 
-  const isAuthPage =
-    pathname.startsWith('/sign-up-login-screen') || pathname.startsWith('/auth');
+  const isAuthPage = pathname.startsWith('/sign-up-login-screen') || pathname.startsWith('/auth');
   const isSandboxRoute = pathname.startsWith('/sandbox');
 
   // If a guest lands on sandbox, route to workspace

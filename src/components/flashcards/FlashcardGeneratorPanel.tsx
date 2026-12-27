@@ -14,24 +14,13 @@ import ImageBrowserModal from './ImageBrowserModal';
 // Premium Heroicons
 import {
   SparklesIcon,
-  BookOpenIcon,
-  AcademicCapIcon,
-  DocumentTextIcon,
-  CalendarIcon,
   ArrowRightIcon,
-  MagnifyingGlassIcon,
-  PlayIcon,
-  CheckCircleIcon,
   ArrowPathIcon,
   ExclamationTriangleIcon,
   PhotoIcon,
   AdjustmentsHorizontalIcon,
-  ArrowLeftIcon,
 } from '@heroicons/react/24/outline';
-import {
-  PlayIcon as PlayIconSolid,
-  CheckBadgeIcon,
-} from '@heroicons/react/24/solid';
+import { PlayIcon as PlayIconSolid, CheckBadgeIcon } from '@heroicons/react/24/solid';
 
 interface FlashcardGeneratorPanelProps {
   onDeckGenerated: (deck: FlashcardDeck) => void;
@@ -64,9 +53,19 @@ const DIFFICULTY_OPTIONS: { id: FlashcardDifficulty; label: string; desc: string
 ];
 
 const MODE_OPTIONS: { id: FlashcardLearningMode; label: string; desc: string; icon: string }[] = [
-  { id: 'visual_learning', label: 'Visual Diagrams', desc: 'Verified scientific & anatomical figures', icon: '🎨' },
+  {
+    id: 'visual_learning',
+    label: 'Visual Diagrams',
+    desc: 'Verified scientific & anatomical figures',
+    icon: '🎨',
+  },
   { id: 'conceptual', label: 'Conceptual', desc: 'Mechanisms, causes & derivations', icon: '💡' },
-  { id: 'definitions', label: 'Definitions', desc: 'Formulas, laws & scientific terminology', icon: '📖' },
+  {
+    id: 'definitions',
+    label: 'Definitions',
+    desc: 'Formulas, laws & scientific terminology',
+    icon: '📖',
+  },
   { id: 'exam_revision', label: 'Exam Cram', desc: 'High-probability test questions', icon: '⚡' },
 ];
 
@@ -74,7 +73,6 @@ export default function FlashcardGeneratorPanel({
   onDeckGenerated,
   isDark = false,
   initialTopic = '',
-  onBack,
   onUploadPdf,
 }: FlashcardGeneratorPanelProps) {
   const [topic, setTopic] = useState(initialTopic);
@@ -153,7 +151,7 @@ export default function FlashcardGeneratorPanel({
       // Save locally & display review mode
       saveLocalDeck(deck);
       setGeneratedDeck(deck);
-    } catch (err: any) {
+    } catch (err) {
       clearInterval(stepInterval);
       console.error('[FlashcardGeneratorPanel] Error:', err);
       setError(err?.message || 'Failed to generate flashcard deck. Please try again.');
@@ -201,7 +199,8 @@ export default function FlashcardGeneratorPanel({
               {generatedDeck.title}
             </h2>
             <p className="mt-1 text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 font-normal">
-              {generatedDeck.cards.length} cards generated. Review figures or swap illustrations before practicing.
+              {generatedDeck.cards.length} cards generated. Review figures or swap illustrations
+              before practicing.
             </p>
           </div>
 
@@ -302,10 +301,8 @@ export default function FlashcardGeneratorPanel({
   // ─── Main Deck Creation Experience (Faithfully Matching Target Screenshot Reference) ───
   return (
     <div className="mx-auto w-full max-w-4xl space-y-7">
-
       {/* ════ TOP HERO CARD: Obsidian Dark with 3D Luminous Blue Ribbon (Faithfully matching Reference) ════ */}
       <div className="relative overflow-hidden rounded-[32px] sm:rounded-[36px] bg-[#07090E] p-8 sm:p-12 text-white shadow-2xl border border-zinc-800/80">
-
         {/* Deep ambient radial glow backdrops */}
         <div className="pointer-events-none absolute -bottom-20 -right-20 h-96 w-96 rounded-full bg-blue-600/35 blur-[100px]" />
         <div className="pointer-events-none absolute top-4 right-1/4 h-64 w-64 rounded-full bg-sky-500/25 blur-[85px]" />
@@ -319,14 +316,28 @@ export default function FlashcardGeneratorPanel({
           xmlns="http://www.w3.org/2000/svg"
         >
           <defs>
-            <linearGradient id="neonBlueGlowGrad" x1="40" y1="400" x2="500" y2="60" gradientUnits="userSpaceOnUse">
+            <linearGradient
+              id="neonBlueGlowGrad"
+              x1="40"
+              y1="400"
+              x2="500"
+              y2="60"
+              gradientUnits="userSpaceOnUse"
+            >
               <stop offset="0%" stopColor="#1e3a8a" stopOpacity="0.8" />
               <stop offset="30%" stopColor="#2563eb" stopOpacity="0.95" />
               <stop offset="65%" stopColor="#38bdf8" stopOpacity="1" />
               <stop offset="100%" stopColor="#0284c7" stopOpacity="0.9" />
             </linearGradient>
 
-            <linearGradient id="neonCyanGlowGrad" x1="120" y1="380" x2="480" y2="80" gradientUnits="userSpaceOnUse">
+            <linearGradient
+              id="neonCyanGlowGrad"
+              x1="120"
+              y1="380"
+              x2="480"
+              y2="80"
+              gradientUnits="userSpaceOnUse"
+            >
               <stop offset="0%" stopColor="#1d4ed8" />
               <stop offset="45%" stopColor="#60a5fa" />
               <stop offset="75%" stopColor="#38bdf8" />
@@ -384,7 +395,9 @@ export default function FlashcardGeneratorPanel({
 
           {/* Subtitle */}
           <p className="mt-4 text-sm sm:text-[15px] font-normal leading-relaxed text-zinc-300/85">
-            Whether you&apos;re preparing for high-yield university exams, USMLE, licensing tests, or mastering complex topics, e-Mate transforms your curriculum into active-recall cards with verified diagrams.
+            Whether you&apos;re preparing for high-yield university exams, USMLE, licensing tests,
+            or mastering complex topics, e-Mate transforms your curriculum into active-recall cards
+            with verified diagrams.
           </p>
 
           {/* Action Pills inside Hero */}
@@ -427,7 +440,6 @@ export default function FlashcardGeneratorPanel({
         </div>
 
         <form onSubmit={handleGenerate} className="space-y-7">
-
           {/* 1. Study Topic or Chapter (Minimalist Clean Field matching screenshot) */}
           <div>
             <label className="block text-xs sm:text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
@@ -552,7 +564,9 @@ export default function FlashcardGeneratorPanel({
                   >
                     <span className="text-xl mt-0.5">{opt.icon}</span>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{opt.label}</p>
+                      <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                        {opt.label}
+                      </p>
                       <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 font-normal leading-relaxed">
                         {opt.desc}
                       </p>
@@ -583,7 +597,9 @@ export default function FlashcardGeneratorPanel({
                         : 'bg-zinc-50/60 dark:bg-zinc-800/40 border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-100/70 dark:hover:bg-zinc-800'
                     }`}
                   >
-                    <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{opt.label}</p>
+                    <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                      {opt.label}
+                    </p>
                     <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 font-normal leading-tight">
                       {opt.desc}
                     </p>
@@ -601,7 +617,11 @@ export default function FlashcardGeneratorPanel({
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
             >
               <AdjustmentsHorizontalIcon className="h-4 w-4" />
-              <span>{showAdvanced ? 'Hide syllabus excerpt' : '+ Paste custom syllabus excerpt or notes (optional)'}</span>
+              <span>
+                {showAdvanced
+                  ? 'Hide syllabus excerpt'
+                  : '+ Paste custom syllabus excerpt or notes (optional)'}
+              </span>
             </button>
 
             {showAdvanced && (
@@ -661,10 +681,8 @@ export default function FlashcardGeneratorPanel({
               </div>
             )}
           </div>
-
         </form>
       </div>
-
     </div>
   );
 }

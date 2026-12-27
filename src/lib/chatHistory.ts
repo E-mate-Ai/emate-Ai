@@ -44,6 +44,8 @@ export interface ChatAttachment {
 /** A chat message. Defined here (single source of truth) and re-exported by
  *  the chat screen so both the lib and components share one type. */
 export interface ChatMessage {
+  studyFiles?: import('./study-agent/fileStore').SavedFile[];
+  studyNotice?: string;
   id: string;
   role: 'user' | 'assistant';
   content: string;
@@ -190,7 +192,9 @@ export function getAllChatTranscripts(): Record<string, ChatMessage[]> {
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     return Object.fromEntries(
-      Object.entries(parsed).filter((entry): entry is [string, ChatMessage[]] => Array.isArray(entry[1]))
+      Object.entries(parsed).filter((entry): entry is [string, ChatMessage[]] =>
+        Array.isArray(entry[1])
+      )
     );
   } catch {
     return {};
@@ -287,17 +291,15 @@ export async function saveChatTranscript(id: string, messages: ChatMessage[]): P
   const { supabase, user } = await getSupabaseUser();
   if (!supabase || !user) return;
 
-  const { error } = await supabase
-    .from('chat_transcripts')
-    .upsert(
-      {
-        id,
-        user_id: user.id,
-        messages: strippedMessages,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'id' }
-    );
+  const { error } = await supabase.from('chat_transcripts').upsert(
+    {
+      id,
+      user_id: user.id,
+      messages: strippedMessages,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'id' }
+  );
 
   if (error) {
     console.error('[chatHistory] saveChatTranscript Supabase error:', error.message, error.details);

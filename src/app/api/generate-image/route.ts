@@ -5,10 +5,7 @@ export const maxDuration = 60;
 
 const ASPECT_RATIOS = new Set(['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '4:5', '5:4']);
 const RESOLUTIONS = new Set(['512', '768', '1K', '1.5K', '2K', '4K']);
-const IMAGE_MODEL_PREFERENCES = [
-  IMAGE_GENERATION_MODEL,
-  'google/gemini-2.5-flash-image',
-];
+const IMAGE_MODEL_PREFERENCES = [IMAGE_GENERATION_MODEL, 'google/gemini-2.5-flash-image'];
 
 function getCookie(cookieHeader: string | null, name: string): string | undefined {
   if (!cookieHeader) return undefined;
@@ -17,7 +14,19 @@ function getCookie(cookieHeader: string | null, name: string): string | undefine
 }
 
 function normalizeImageStyle(style: unknown, prompt: string): string {
-  if (typeof style === 'string' && ['creative', 'educational', 'realistic', 'vector', 'illustration', 'anime', 'watercolor', 'cinematic'].includes(style)) {
+  if (
+    typeof style === 'string' &&
+    [
+      'creative',
+      'educational',
+      'realistic',
+      'vector',
+      'illustration',
+      'anime',
+      'watercolor',
+      'cinematic',
+    ].includes(style)
+  ) {
     return style;
   }
   if (/\b(diagram|chart|infographic|educational|labeled)\b/i.test(prompt)) return 'educational';
@@ -32,28 +41,49 @@ function normalizeImageStyle(style: unknown, prompt: string): string {
 
 function buildImagePrompt(prompt: string, style: string, aspectRatio: string): string {
   const styleGuidance: Record<string, string> = {
-    creative: 'Use a clear focal subject, intentional composition, rich but coherent detail, and polished lighting.',
-    educational: 'Make the visual accurate, easy to understand at a glance, and uncluttered. Use labels only when the brief asks for them.',
-    realistic: 'Use believable materials, natural proportions, photographic lighting, and realistic depth.',
+    creative:
+      'Use a clear focal subject, intentional composition, rich but coherent detail, and polished lighting.',
+    educational:
+      'Make the visual accurate, easy to understand at a glance, and uncluttered. Use labels only when the brief asks for them.',
+    realistic:
+      'Use believable materials, natural proportions, photographic lighting, and realistic depth.',
     vector: 'Use clean vector shapes, crisp edges, a restrained palette, and minimal visual noise.',
-    illustration: 'Use a cohesive illustrated style, expressive shapes, and clear visual hierarchy.',
-    anime: 'Use a polished anime illustration style, expressive character design, and controlled linework.',
-    watercolor: 'Use layered watercolor washes, soft edges, visible paper texture, and a balanced composition.',
-    cinematic: 'Use cinematic framing, deliberate lighting, atmospheric depth, and a strong visual focal point.',
+    illustration:
+      'Use a cohesive illustrated style, expressive shapes, and clear visual hierarchy.',
+    anime:
+      'Use a polished anime illustration style, expressive character design, and controlled linework.',
+    watercolor:
+      'Use layered watercolor washes, soft edges, visible paper texture, and a balanced composition.',
+    cinematic:
+      'Use cinematic framing, deliberate lighting, atmospheric depth, and a strong visual focal point.',
   };
-  const orientation = aspectRatio === '16:9' || aspectRatio === '3:2' || aspectRatio === '5:4'
-    ? 'Compose in a wide landscape frame.'
-    : aspectRatio === '9:16' || aspectRatio === '3:4' || aspectRatio === '2:3' || aspectRatio === '4:5'
-      ? 'Compose in a tall portrait frame.'
-      : 'Compose in a balanced square frame.';
+  const orientation =
+    aspectRatio === '16:9' || aspectRatio === '3:2' || aspectRatio === '5:4'
+      ? 'Compose in a wide landscape frame.'
+      : aspectRatio === '9:16' ||
+          aspectRatio === '3:4' ||
+          aspectRatio === '2:3' ||
+          aspectRatio === '4:5'
+        ? 'Compose in a tall portrait frame.'
+        : 'Compose in a balanced square frame.';
 
-  const subject = prompt
-    .trim()
-    .replace(/^(?:(?:please|i want(?: you)? to|i need(?: you)? to|i would like you to|can you|could you|would you)\s+)+/i, '')
-    .replace(/^(?:gen(?:erate|rate|arte)|create|make|draw|paint|render|illustrate|design|produce|show me)\s+(?:me\s+)?/i, '')
-    .replace(/^an?\s+(?:image|picture|photo|photograph|illustration|drawing|visual|artwork)\s+(?:of|about|for)\s+/i, '')
-    .replace(/\s+(?:image|picture|photo|photograph|illustration|drawing|visual|artwork)\s*$/i, '')
-    .replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '') || prompt.trim();
+  const subject =
+    prompt
+      .trim()
+      .replace(
+        /^(?:(?:please|i want(?: you)? to|i need(?: you)? to|i would like you to|can you|could you|would you)\s+)+/i,
+        ''
+      )
+      .replace(
+        /^(?:gen(?:erate|rate|arte)|create|make|draw|paint|render|illustrate|design|produce|show me)\s+(?:me\s+)?/i,
+        ''
+      )
+      .replace(
+        /^an?\s+(?:image|picture|photo|photograph|illustration|drawing|visual|artwork)\s+(?:of|about|for)\s+/i,
+        ''
+      )
+      .replace(/\s+(?:image|picture|photo|photograph|illustration|drawing|visual|artwork)\s*$/i, '')
+      .replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '') || prompt.trim();
 
   return `Create one image. Depict this subject accurately: ${subject}. Keep the requested subject as the clear focal point; do not replace it with a different subject or add people unless requested. ${styleGuidance[style]} ${orientation} Follow the user's details closely. Do not add lettering, frames, logos, or watermarks unless requested.`;
 }
@@ -65,7 +95,8 @@ function buildReferenceEditPrompt(
   aspectRatio: string
 ): string {
   const styleGuidance: Record<string, string> = {
-    creative: 'Improve polish, lighting, and composition while keeping the established visual direction.',
+    creative:
+      'Improve polish, lighting, and composition while keeping the established visual direction.',
     educational: 'Keep the image accurate, legible, and uncluttered.',
     realistic: 'Keep materials, proportions, and lighting believable.',
     vector: 'Keep clean vector shapes, crisp edges, and a restrained palette.',
@@ -82,7 +113,9 @@ function buildReferenceEditPrompt(
     'Preserve the main subject, identity, recognizable details, and existing framing unless the user asks to change them. Apply only the requested improvements; do not introduce a different subject or unrelated objects.',
     styleGuidance[style],
     `Keep the existing ${aspectRatio} aspect ratio.`,
-  ].filter(Boolean).join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 async function getAvailableImageModels(apiKey: string, needsReference = false): Promise<string[]> {
@@ -94,12 +127,23 @@ async function getAvailableImageModels(apiKey: string, needsReference = false): 
     });
     if (!response.ok) return needsReference ? [] : IMAGE_MODEL_PREFERENCES;
 
-    const result = (await response.json()) as { data?: Array<{ id?: string; architecture?: { input_modalities?: string[]; output_modalities?: string[] } }> };
-    const available = new Set((result.data || [])
-      .filter((model) => model.id &&
-        (!model.architecture?.output_modalities || model.architecture.output_modalities.includes('image')) &&
-        (!needsReference || model.architecture?.input_modalities?.includes('image')))
-      .map((model) => model.id as string));
+    const result = (await response.json()) as {
+      data?: Array<{
+        id?: string;
+        architecture?: { input_modalities?: string[]; output_modalities?: string[] };
+      }>;
+    };
+    const available = new Set(
+      (result.data || [])
+        .filter(
+          (model) =>
+            model.id &&
+            (!model.architecture?.output_modalities ||
+              model.architecture.output_modalities.includes('image')) &&
+            (!needsReference || model.architecture?.input_modalities?.includes('image'))
+        )
+        .map((model) => model.id as string)
+    );
     const preferred = IMAGE_MODEL_PREFERENCES.filter((model) => available.has(model));
     return preferred.length ? preferred : needsReference ? [] : IMAGE_MODEL_PREFERENCES;
   } catch {
@@ -107,7 +151,10 @@ async function getAvailableImageModels(apiKey: string, needsReference = false): 
   }
 }
 
-function pollinationsDimensions(aspectRatio: string, resolution: string): { width: number; height: number } {
+function pollinationsDimensions(
+  aspectRatio: string,
+  resolution: string
+): { width: number; height: number } {
   const ratios: Record<string, { width: number; height: number }> = {
     '1:1': { width: 1024, height: 1024 },
     '16:9': { width: 1280, height: 720 },
@@ -135,7 +182,12 @@ function pollinationsDimensions(aspectRatio: string, resolution: string): { widt
   };
 }
 
-async function generateWithPollinations(prompt: string, aspectRatio: string, resolution: string, apiKey: string): Promise<string> {
+async function generateWithPollinations(
+  prompt: string,
+  aspectRatio: string,
+  resolution: string,
+  apiKey: string
+): Promise<string> {
   const { width, height } = pollinationsDimensions(aspectRatio, resolution);
   const seed = Math.floor(Math.random() * 1_000_000);
   const pollinationsKey = apiKey;
@@ -153,13 +205,16 @@ async function generateWithPollinations(prompt: string, aspectRatio: string, res
   });
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
-      throw new Error(`Image API authentication failed (HTTP ${response.status}). Check image API key.`);
+      throw new Error(
+        `Image API authentication failed (HTTP ${response.status}). Check image API key.`
+      );
     }
     throw new Error(`Image generation failed (HTTP ${response.status}).`);
   }
 
   const contentType = response.headers.get('content-type') || '';
-  if (!contentType.startsWith('image/')) throw new Error('The image service returned an invalid image response.');
+  if (!contentType.startsWith('image/'))
+    throw new Error('The image service returned an invalid image response.');
   const bytes = await response.arrayBuffer();
   if (bytes.byteLength < 256) throw new Error('The image service returned an empty image.');
   return `data:${contentType};base64,${Buffer.from(bytes).toString('base64')}`;
@@ -184,21 +239,36 @@ export async function POST(req: Request) {
     } = body;
 
     if (typeof prompt !== 'string' || !prompt.trim()) {
-      return Response.json({ error: 'A prompt is required to generate an image.' }, { status: 400 });
+      return Response.json(
+        { error: 'A prompt is required to generate an image.' },
+        { status: 400 }
+      );
     }
 
-    const aspectRatio = typeof requestedRatio === 'string' && ASPECT_RATIOS.has(requestedRatio)
-      ? requestedRatio
-      : '1:1';
-    const normalizedResolution = typeof requestedResolution === 'string' ? requestedResolution.toUpperCase() : '1K';
+    const aspectRatio =
+      typeof requestedRatio === 'string' && ASPECT_RATIOS.has(requestedRatio)
+        ? requestedRatio
+        : '1:1';
+    const normalizedResolution =
+      typeof requestedResolution === 'string' ? requestedResolution.toUpperCase() : '1K';
     const resolution = RESOLUTIONS.has(normalizedResolution) ? normalizedResolution : '1K';
     const style = normalizeImageStyle(requestedStyle, prompt);
     const reference = typeof referenceImageUrl === 'string' ? referenceImageUrl : '';
-    const validReference = !reference ||
-      ((reference.startsWith('data:image/png;base64,') || reference.startsWith('data:image/jpeg;base64,') || reference.startsWith('data:image/webp;base64,')) && reference.length <= 20_000_000) ||
+    const validReference =
+      !reference ||
+      ((reference.startsWith('data:image/png;base64,') ||
+        reference.startsWith('data:image/jpeg;base64,') ||
+        reference.startsWith('data:image/webp;base64,')) &&
+        reference.length <= 20_000_000) ||
       (/^https:\/\//i.test(reference) && reference.length <= 4096);
     if (!validReference) {
-      return Response.json({ error: 'The reference image is invalid or too large. Please use a PNG, JPEG, or WebP image under 15 MB.' }, { status: 400 });
+      return Response.json(
+        {
+          error:
+            'The reference image is invalid or too large. Please use a PNG, JPEG, or WebP image under 15 MB.',
+        },
+        { status: 400 }
+      );
     }
     const priorPrompt = typeof referencePrompt === 'string' ? referencePrompt.slice(0, 1200) : '';
     const enhancedPrompt = reference
@@ -209,19 +279,35 @@ export async function POST(req: Request) {
 
     // Image-to-image requests require a model that explicitly accepts image references.
     // The text-to-image Flux service cannot honor a visual reference.
-    const userKey = authHeaderKey || (typeof bodyKey === 'string' ? bodyKey.trim() : '') || cookieKey;
+    const userKey =
+      authHeaderKey || (typeof bodyKey === 'string' ? bodyKey.trim() : '') || cookieKey;
     const serverKey = process.env.OPENROUTER_SERVER_FREE_KEY || process.env.OPENROUTER_API_KEY;
     const apiKey = userKey || serverKey;
     const pollinationsKey = process.env.POLLINATIONS_API_KEY || process.env.POLLINATIONS_API_TOKEN;
     if (reference && !apiKey) {
-      throw Object.assign(new Error('Image editing needs an image model connection. Add an OpenRouter key in Settings, then try again.'), { status: 503 });
+      throw Object.assign(
+        new Error(
+          'Image editing needs an image model connection. Add an OpenRouter key in Settings, then try again.'
+        ),
+        { status: 503 }
+      );
     }
     if (!apiKey && !pollinationsKey) {
-      throw Object.assign(new Error('Image generation is not connected. Add an image provider key in Settings, then try again.'), { status: 503 });
+      throw Object.assign(
+        new Error(
+          'Image generation is not connected. Add an image provider key in Settings, then try again.'
+        ),
+        { status: 503 }
+      );
     }
     if (!reference && pollinationsKey) {
       try {
-        const imageUrl = await generateWithPollinations(enhancedPrompt, aspectRatio, resolution, pollinationsKey);
+        const imageUrl = await generateWithPollinations(
+          enhancedPrompt,
+          aspectRatio,
+          resolution,
+          pollinationsKey
+        );
         return Response.json({
           imageUrl,
           model: 'Pollinations Flux',
@@ -230,17 +316,25 @@ export async function POST(req: Request) {
           resolution,
           style,
         });
-      } catch (pollinationsError: any) {
-        console.warn('[Generate-Image] Dedicated Flux image API failed; attempting fallback.', pollinationsError);
+      } catch (pollinationsError) {
+        console.warn(
+          '[Generate-Image] Dedicated Flux image API failed; attempting fallback.',
+          pollinationsError
+        );
       }
     }
 
     if (apiKey) {
-      let lastModelError: any;
+      let lastModelError: Error & { status?: number; raw?: unknown };
       try {
         const models = await getAvailableImageModels(apiKey, Boolean(reference));
         if (reference && models.length === 0) {
-          throw Object.assign(new Error('No connected image model currently supports editing from a reference image.'), { status: 422 });
+          throw Object.assign(
+            new Error(
+              'No connected image model currently supports editing from a reference image.'
+            ),
+            { status: 422 }
+          );
         }
         for (const model of models) {
           try {
@@ -266,18 +360,21 @@ export async function POST(req: Request) {
         }
       } catch (openRouterErr) {
         console.warn('[Generate-Image] OpenRouter fallback failed.', openRouterErr);
-        if (openRouterErr && typeof openRouterErr === 'object' && 'status' in openRouterErr) throw openRouterErr;
+        if (openRouterErr && typeof openRouterErr === 'object' && 'status' in openRouterErr)
+          throw openRouterErr;
       }
       if (lastModelError?.status && lastModelError.status !== 404) throw lastModelError;
     }
 
     throw Object.assign(
-      new Error(reference
-        ? 'Could not edit this image. Check your image model connection and try again.'
-        : 'Image generation failed. Please try again with a revised prompt.'),
+      new Error(
+        reference
+          ? 'Could not edit this image. Check your image model connection and try again.'
+          : 'Image generation failed. Please try again with a revised prompt.'
+      ),
       { status: 502 }
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Generate-Image] Image generation failed:', error);
     return Response.json(
       { error: error?.message || 'Image generation failed. Please try again.' },

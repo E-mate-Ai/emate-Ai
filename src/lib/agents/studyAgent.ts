@@ -37,7 +37,7 @@ export async function generateStudyExplanation(
     model: 'openrouter/free',
     messages: [
       { role: 'system', content: systemPrompt },
-      { role: 'user', content: userMessage },
+      { role: 'user' as const, content: userMessage },
     ],
     temperature: 0.7,
     max_tokens: 4000,
@@ -47,7 +47,7 @@ export async function generateStudyExplanation(
   const content = response?.choices?.[0]?.message?.content;
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) {
-    const textParts = content.filter((p: any) => p.type === 'text').map((p: any) => p.text);
+    const textParts = content.filter((p) => p.type === 'text').map((p) => p.text);
     return textParts.join('\n');
   }
 

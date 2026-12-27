@@ -25,11 +25,14 @@ export async function GET() {
 
     if (dbError) {
       // If table does not exist yet or other DB issue, log and return empty rather than breaking
-      console.warn('[/api/flashcards/decks] DB query error (falling back to local):', dbError.message);
+      console.warn(
+        '[/api/flashcards/decks] DB query error (falling back to local):',
+        dbError.message
+      );
       return NextResponse.json({ decks: [], error: dbError.message, isGuest: false });
     }
 
-    const formattedDecks: FlashcardDeck[] = (decks || []).map((row: any) => ({
+    const formattedDecks: FlashcardDeck[] = (decks || []).map((row) => ({
       id: row.id,
       title: row.title,
       topic: row.topic,
@@ -45,7 +48,7 @@ export async function GET() {
     }));
 
     return NextResponse.json({ decks: formattedDecks, isGuest: false });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[/api/flashcards/decks] Unexpected error:', error);
     return NextResponse.json({ decks: [], error: error?.message || 'Server error' });
   }
@@ -60,7 +63,10 @@ export async function POST(req: Request) {
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ error: 'Authentication required to save deck to cloud.' }, { status: 401 });
+      return NextResponse.json(
+        { error: 'Authentication required to save deck to cloud.' },
+        { status: 401 }
+      );
     }
 
     const body: FlashcardDeck = await req.json();
@@ -93,7 +99,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: true, deck: body });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[/api/flashcards/decks] Save error:', error);
     return NextResponse.json({ error: error?.message || 'Failed to save deck' }, { status: 500 });
   }

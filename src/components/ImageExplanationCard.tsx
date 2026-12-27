@@ -1,4 +1,5 @@
 'use client';
+import NextImage from 'next/image';
 
 import React, { useState, useRef } from 'react';
 import { Upload, Loader2, AlertCircle, CheckCircle2, X } from 'lucide-react';
@@ -43,7 +44,7 @@ export default function ImageExplanationCard({
     try {
       const dataUri = await fileToBase64DataUri(file);
       setPreview(dataUri);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load image preview');
       setSelectedFile(null);
       setPreview('');
@@ -64,7 +65,7 @@ export default function ImageExplanationCard({
     try {
       await explainImage(preview, prompt);
       onExplanationReady?.(explanation);
-    } catch (err) {
+    } catch {
       // Error is already set in state by the hook
     }
   };
@@ -84,9 +85,7 @@ export default function ImageExplanationCard({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Upload className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-          <h3 className="font-semibold text-blue-900 dark:text-blue-100">
-            Explain an Image
-          </h3>
+          <h3 className="font-semibold text-blue-900 dark:text-blue-100">Explain an Image</h3>
         </div>
         {onClose && (
           <button
@@ -98,7 +97,13 @@ export default function ImageExplanationCard({
         )}
       </div>
 
-      {/* File Input */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        className="hidden"
+        accept="image/jpeg,image/png,image/gif,image/webp"
+        onChange={handleFileSelect}
+      />
       {!selectedFile ? (
         <div
           onClick={() => fileInputRef.current?.click()}
@@ -116,7 +121,10 @@ export default function ImageExplanationCard({
         <div className="space-y-3">
           {/* Image Preview */}
           <div className="relative w-full bg-blue-100 dark:bg-blue-900 rounded-lg overflow-hidden">
-            <img
+            <NextImage
+              unoptimized
+              width={64}
+              height={64}
               src={preview}
               alt="Uploaded study diagram preview"
               className="w-full max-h-48 object-cover"
@@ -151,9 +159,7 @@ export default function ImageExplanationCard({
           {explanation && !loading && (
             <div className="flex gap-2 p-3 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg">
               <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0 mt-0.5" />
-              <p className="text-sm text-green-800 dark:text-green-200">
-                Image explanation ready!
-              </p>
+              <p className="text-sm text-green-800 dark:text-green-200">Image explanation ready!</p>
             </div>
           )}
 

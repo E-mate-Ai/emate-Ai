@@ -1,9 +1,7 @@
 import type { Metadata } from 'next';
 
 const siteUrl =
-  process.env.NEXT_PUBLIC_APP_URL ||
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  'https://emate.live';
+  process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://emate.live';
 
 export function generateMetadata(): Metadata {
   const ogImage = {
@@ -40,4 +38,3 @@ export function generateMetadata(): Metadata {
 }
 
 export { default } from './page';
-

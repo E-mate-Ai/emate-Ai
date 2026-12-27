@@ -1,18 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import {
-  FileText,
-  Download,
-  Copy,
-  Check,
-  Presentation,
-  ChevronDown,
-  Loader2,
-  FileCode,
-  Eye,
-  Maximize2,
-} from 'lucide-react';
+import { Download, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { exportToDocx, exportToPptx, downloadFile } from '@/lib/documentExport';
 import DocumentLivePreviewModal from './DocumentLivePreviewModal';
@@ -45,18 +34,12 @@ export default function DocumentGenerationCard({
   theme = 'dark',
   onOpenArtifact,
 }: DocumentGenerationCardProps) {
-  const [copied, setCopied] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [, setMenuOpen] = useState(false);
   const [livePreviewOpen, setLivePreviewOpen] = useState(false);
   const isDark = theme === 'dark';
 
   const isPresentation = doc.format === 'pptx';
-  const formatLabel = isPresentation
-    ? 'Presentation · PPTX'
-    : doc.format === 'markdown'
-      ? 'Document · MD'
-      : 'Document · DOCX';
 
   // ── Generating State — hidden; inline StepProgress in chat handles this ────
   if (doc.status === 'generating') {
@@ -102,7 +85,7 @@ export default function DocumentGenerationCard({
         downloadFile(blob, `${safeTitle}.docx`);
         toast.success(`Downloaded ${safeTitle}.docx`);
       }
-    } catch (err: any) {
+    } catch (err) {
       toast.error(`Export failed: ${err?.message || 'Could not export'}`);
       const blob = new Blob([doc.content], { type: 'text/markdown;charset=utf-8' });
       downloadFile(blob, `${safeTitle}.md`);
@@ -111,26 +94,9 @@ export default function DocumentGenerationCard({
     }
   };
 
-  const handleDownloadMarkdown = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    const safeTitle = (doc.title || 'document').replace(/[^a-z0-9_-]/gi, '_');
-    const blob = new Blob([doc.content], { type: 'text/markdown;charset=utf-8' });
-    downloadFile(blob, `${safeTitle}.md`);
-    setMenuOpen(false);
-    toast.success(`Downloaded ${safeTitle}.md`);
-  };
-
-  const handleCopyContent = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    navigator.clipboard.writeText(doc.content);
-    setCopied(true);
-    toast.success('Document text copied to clipboard');
-    setTimeout(() => setCopied(false), 2000);
-    setMenuOpen(false);
-  };
-
   const slideCount = isPresentation ? getPresentationSlideCount(doc.content) : 0;
-  const wordCount = doc.wordCount || (doc.content ? doc.content.split(/\s+/).filter(Boolean).length : 850);
+  const wordCount =
+    doc.wordCount || (doc.content ? doc.content.split(/\s+/).filter(Boolean).length : 850);
   const estimatedPages = Math.max(1, Math.ceil(wordCount / 420));
 
   const coverSvg = isPresentation
@@ -160,7 +126,11 @@ export default function DocumentGenerationCard({
           onClick={handleOpenPreview}
           aria-label={`Preview ${doc.title}`}
           className="relative block aspect-[16/9] w-full overflow-hidden rounded-[15px] bg-[#111827] text-left shadow-inner cursor-pointer group"
-          style={{ backgroundImage: coverImage, backgroundSize: 'cover', backgroundPosition: 'center' }}
+          style={{
+            backgroundImage: coverImage,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+          }}
         >
           <span className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent pointer-events-none group-hover:from-black/35 transition-colors" />
           {isPresentation ? (
@@ -220,11 +190,18 @@ export default function DocumentGenerationCard({
               className={`rounded-full p-2.5 transition-colors disabled:opacity-50 cursor-pointer ${
                 isDark ? 'text-zinc-300 hover:bg-white/10' : 'text-zinc-600 hover:bg-black/5'
               }`}
-              title={isPresentation ? 'Download PowerPoint (.pptx)' : 'Download Word Document (.docx)'}
-              aria-label={isPresentation ? 'Download PowerPoint (.pptx)' : 'Download Word Document (.docx)'}
+              title={
+                isPresentation ? 'Download PowerPoint (.pptx)' : 'Download Word Document (.docx)'
+              }
+              aria-label={
+                isPresentation ? 'Download PowerPoint (.pptx)' : 'Download Word Document (.docx)'
+              }
             >
               {isExporting ? (
-                <Loader2 size={16} className={`animate-spin ${isPresentation ? 'text-amber-500' : 'text-blue-400'}`} />
+                <Loader2
+                  size={16}
+                  className={`animate-spin ${isPresentation ? 'text-amber-500' : 'text-blue-400'}`}
+                />
               ) : (
                 <Download size={16} />
               )}
@@ -245,4 +222,3 @@ export default function DocumentGenerationCard({
     </>
   );
 }
-

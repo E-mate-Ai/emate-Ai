@@ -1,4 +1,4 @@
-import type { ParsedDocument, SectionMapEntry, PageMapEntry } from './documentParser';
+import type { ParsedDocument } from './documentParser';
 import type { RetrievedChunk } from '@/lib/prompts';
 
 /**
@@ -84,7 +84,10 @@ function splitLargeTextBlock(
   maxWords: number,
   overlapWords: number
 ): string[] {
-  const paragraphs = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const paragraphs = text
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
   const resultChunks: string[] = [];
 
   for (const para of paragraphs) {
@@ -140,10 +143,7 @@ function splitLargeTextBlock(
 /**
  * Primary semantic chunker for parsed documents.
  */
-export function chunkDocument(
-  doc: ParsedDocument,
-  options?: ChunkingOptions
-): ChunkingResult {
+export function chunkDocument(doc: ParsedDocument, options?: ChunkingOptions): ChunkingResult {
   const opts = { ...DEFAULT_CHUNKING_OPTIONS, ...options };
   const rawChunks: Array<{
     text: string;

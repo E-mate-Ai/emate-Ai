@@ -148,7 +148,6 @@ Format rules:
 - ## 7. Conclusion & Strategic Horizon
   - Final actionable recommendations and sign-off criteria.`;
 
-
 const SYSTEM_PROMPT_PPTX = `You are an elite presentation designer, slide architect, and visual compiler.
 You adhere to the high-end principles of the PPT Generation Skill (combining Apple Keynote clarity, modern Editorial layout, and Swiss Grid alignment).
 Your output is compiled directly into real PowerPoint (.pptx) decks and live interactive previews.
@@ -262,14 +261,19 @@ function extractText(content: unknown): string {
   return content
     .map((part) => {
       if (typeof part === 'string') return part;
-      if (part && typeof part === 'object' && 'text' in part && typeof part.text === 'string') return part.text;
+      if (part && typeof part === 'object' && 'text' in part && typeof part.text === 'string')
+        return part.text;
       return '';
     })
     .join('')
     .trim();
 }
 
-function normalizeDocumentContent(content: string, format: 'docx' | 'pptx', defaultTitle?: string): string {
+function normalizeDocumentContent(
+  content: string,
+  format: 'docx' | 'pptx',
+  defaultTitle?: string
+): string {
   let clean = content.trim();
   if (format === 'pptx') {
     const slideIndex = clean.search(/(?:^|\n)---\s*SLIDE/i);
@@ -290,7 +294,10 @@ function normalizeDocumentContent(content: string, format: 'docx' | 'pptx', defa
     // If the model started with ## instead of #
     const h2Index = clean.search(/^##\s+/m);
     if (h2Index >= 0) {
-      const firstHeading = clean.split('\n')[0].replace(/^##\s*/, '').trim();
+      const firstHeading = clean
+        .split('\n')[0]
+        .replace(/^##\s*/, '')
+        .trim();
       const titleToUse = defaultTitle || firstHeading || 'Executive Document';
       clean = `# ${titleToUse}\n\n${clean.slice(h2Index).trim()}`;
     } else if (clean.length > 80) {
@@ -325,18 +332,25 @@ export async function POST(req: Request) {
     } = body;
 
     if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
-      return Response.json({ error: 'A prompt is required to generate a document.' }, { status: 400 });
+      return Response.json(
+        { error: 'A prompt is required to generate a document.' },
+        { status: 400 }
+      );
     }
 
     if (format !== 'docx' && format !== 'pptx') {
-      return Response.json({ error: 'Choose DOCX or PPTX to generate a document.' }, { status: 400 });
+      return Response.json(
+        { error: 'Choose DOCX or PPTX to generate a document.' },
+        { status: 400 }
+      );
     }
 
     const apiKey = getApiKey(req, bodyKey);
     if (!apiKey || apiKey === 'your-openrouter-api-key-here') {
       return Response.json(
         {
-          error: 'Document generation requires an API key. Please sign in or connect your OpenRouter key.',
+          error:
+            'Document generation requires an API key. Please sign in or connect your OpenRouter key.',
           code: 'auth_required',
         },
         { status: 403 }
@@ -344,16 +358,24 @@ export async function POST(req: Request) {
     }
 
     const isReferentialRequest =
-      /\b(this|it|that|above|from\s+chat|previous|conversation|resume|cv|file\s+of\s+this|file|word)\b/i.test(prompt) ||
-      prompt.trim().split(/\s+/).length <= 6;
+      /\b(this|it|that|above|from\s+chat|previous|conversation|resume|cv|file\s+of\s+this|file|word)\b/i.test(
+        prompt
+      ) || prompt.trim().split(/\s+/).length <= 6;
 
     const isResume =
       /\b(resume|cv|curriculum\s+vitae)\b/i.test(prompt) ||
-      (isReferentialRequest && Boolean(recentContext && /\b(professional\s+summary|work\s+experience|education|skills|projects|intern)\b/i.test(recentContext)));
+      (isReferentialRequest &&
+        Boolean(
+          recentContext &&
+          /\b(professional\s+summary|work\s+experience|education|skills|projects|intern)\b/i.test(
+            recentContext
+          )
+        ));
 
-    const referentialGuidance = isReferentialRequest && recentContext?.trim()
-      ? `\nIMPORTANT: The user is asking to generate a document compiled directly from the conversation above (e.g. "${prompt}"). Synthesize all details, background, notes, and topics from the recent context into this document.`
-      : '';
+    const referentialGuidance =
+      isReferentialRequest && recentContext?.trim()
+        ? `\nIMPORTANT: The user is asking to generate a document compiled directly from the conversation above (e.g. "${prompt}"). Synthesize all details, background, notes, and topics from the recent context into this document.`
+        : '';
 
     const resumeGuidance = isResume
       ? `\nSPECIAL FORMAT FOR RESUME: This is a professional Resume/CV. Follow ARCHETYPE 1 strictly. Start Line 1 with '# Candidate Full Name', then a contact bar line (Phone | Email | LinkedIn | Location), then '## PROFESSIONAL SUMMARY' (if applicable), '## EDUCATION', '## WORK EXPERIENCE', '## PROJECTS', '## TECHNICAL SKILLS', etc. Format all dates, roles, and achievements with high professional polish.`
@@ -363,8 +385,10 @@ export async function POST(req: Request) {
     const contextParts = [
       subject && `Study subject: ${subject}`,
       unit && `Current unit: ${unit}`,
-      notebookContext?.trim() && `Notebook reference:\n<notebook_context>\n${notebookContext.trim().slice(-10000)}\n</notebook_context>`,
-      recentContext?.trim() && `Recent conversation reference:\n<recent_context>\n${recentContext.trim().slice(-10000)}\n</recent_context>`,
+      notebookContext?.trim() &&
+        `Notebook reference:\n<notebook_context>\n${notebookContext.trim().slice(-10000)}\n</notebook_context>`,
+      recentContext?.trim() &&
+        `Recent conversation reference:\n<recent_context>\n${recentContext.trim().slice(-10000)}\n</recent_context>`,
     ].filter(Boolean);
     const userPrompt = [
       title ? `Document title: ${title}` : '',
@@ -373,7 +397,9 @@ export async function POST(req: Request) {
         ? `Primary source material for this document:\n\n${recentContext.trim()}`
         : '',
       contextParts.length ? `Additional context:\n\n${contextParts.join('\n\n')}` : '',
-    ].filter(Boolean).join('\n\n');
+    ]
+      .filter(Boolean)
+      .join('\n\n');
 
     const activeModel = model || 'emate';
     let bestContent = '';
@@ -386,13 +412,13 @@ export async function POST(req: Request) {
           messages: [
             { role: 'system', content: systemPrompt },
             {
-              role: 'user',
+              role: 'user' as const,
               content:
                 attempt === 0
                   ? userPrompt
                   : format === 'pptx'
-                  ? `${userPrompt}\n\nEnsure you generate a complete, full presentation with 6 to 8 slides starting directly with ---SLIDE: Title Slide---.`
-                  : `${userPrompt}\n\nEnsure you generate a complete, full document in clean Markdown starting with '# Document Title' and organized into comprehensive sections.`,
+                    ? `${userPrompt}\n\nEnsure you generate a complete, full presentation with 6 to 8 slides starting directly with ---SLIDE: Title Slide---.`
+                    : `${userPrompt}\n\nEnsure you generate a complete, full document in clean Markdown starting with '# Document Title' and organized into comprehensive sections.`,
             },
           ],
           temperature: attempt === 0 ? 0.35 : 0.2,
@@ -400,7 +426,7 @@ export async function POST(req: Request) {
           extraBody: { reasoning: { effort: 'low' } },
         });
 
-        const choiceMsg = (response as any)?.choices?.[0]?.message;
+        const choiceMsg = response?.choices?.[0]?.message;
         let rawContent = extractText(choiceMsg?.content);
         if (!rawContent && choiceMsg?.reasoning) {
           rawContent = extractText(choiceMsg.reasoning);
@@ -408,9 +434,15 @@ export async function POST(req: Request) {
 
         // Strip outer markdown fences if the model wrapped output in ```markdown ... ```
         if (rawContent.startsWith('```markdown')) {
-          rawContent = rawContent.replace(/^```markdown\s*/i, '').replace(/\s*```$/, '').trim();
+          rawContent = rawContent
+            .replace(/^```markdown\s*/i, '')
+            .replace(/\s*```$/, '')
+            .trim();
         } else if (rawContent.startsWith('```')) {
-          rawContent = rawContent.replace(/^```\w*\s*/, '').replace(/\s*```$/, '').trim();
+          rawContent = rawContent
+            .replace(/^```\w*\s*/, '')
+            .replace(/\s*```$/, '')
+            .trim();
         }
 
         const candidate = normalizeDocumentContent(rawContent, format, title);
@@ -428,7 +460,7 @@ export async function POST(req: Request) {
             if (isValidDocument(candidate, format)) break;
           }
         }
-      } catch (err: any) {
+      } catch (err) {
         console.warn(`[generate-document] Attempt ${attempt} failed:`, err?.message || err);
         if (attempt === 1 && !bestContent) throw err;
       }
@@ -437,7 +469,10 @@ export async function POST(req: Request) {
     let cleanContent = bestContent;
 
     if (!cleanContent || cleanContent.trim().length < 40) {
-      return Response.json({ error: 'The model returned an incomplete document. Please try again or switch models.' }, { status: 502 });
+      return Response.json(
+        { error: 'The model returned an incomplete document. Please try again or switch models.' },
+        { status: 502 }
+      );
     }
 
     if (format === 'pptx') {
@@ -460,13 +495,15 @@ export async function POST(req: Request) {
         }
         const slideLine = cleanContent.split('\n').find((l) => l.startsWith('## '));
         if (slideLine) {
-          const raw = slideLine.replace(/^##\s*/, '').replace(/[*_#]/g, '').trim();
+          const raw = slideLine
+            .replace(/^##\s*/, '')
+            .replace(/[*_#]/g, '')
+            .trim();
           if (raw.length >= 3 && raw.length <= 80) return raw;
         }
         if (isResume) return 'Professional Resume';
         return prompt.length > 50 ? `${prompt.slice(0, 47)}…` : prompt;
       })();
-
 
     return Response.json({
       content: cleanContent,
@@ -474,7 +511,7 @@ export async function POST(req: Request) {
       format,
       wordCount: cleanContent.split(/\s+/).length,
     });
-  } catch (err: any) {
+  } catch (err) {
     const status = err?.status || 500;
     const message = err?.message || 'Document generation failed. Please try again.';
     return Response.json({ error: message }, { status });

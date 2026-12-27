@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Cookie, X, Check, Shield } from 'lucide-react';
+import { Cookie, X, Check } from 'lucide-react';
 import { trackEvent } from '@/lib/analytics';
 import { Button } from '@/components/ui/button';
 
@@ -25,7 +25,9 @@ export default function CookieBanner() {
         const timer = setTimeout(() => setVisible(true), 1200);
         return () => clearTimeout(timer);
       }
-    } catch (_) {}
+    } catch (_) {
+      /* Optional operation, continue on failure. */
+    }
   }, []);
 
   const finishConsent = () => {
@@ -36,9 +38,16 @@ export default function CookieBanner() {
     try {
       localStorage.setItem(
         COOKIE_CONSENT_KEY,
-        JSON.stringify({ essential: true, analytics: true, functional: true, timestamp: Date.now() })
+        JSON.stringify({
+          essential: true,
+          analytics: true,
+          functional: true,
+          timestamp: Date.now(),
+        })
       );
-    } catch (_) {}
+    } catch (_) {
+      /* Optional operation, continue on failure. */
+    }
     trackEvent('cookie_consent', { action: 'accept_all' });
     finishConsent();
   };
@@ -47,9 +56,16 @@ export default function CookieBanner() {
     try {
       localStorage.setItem(
         COOKIE_CONSENT_KEY,
-        JSON.stringify({ essential: true, analytics: false, functional: false, timestamp: Date.now() })
+        JSON.stringify({
+          essential: true,
+          analytics: false,
+          functional: false,
+          timestamp: Date.now(),
+        })
       );
-    } catch (_) {}
+    } catch (_) {
+      /* Optional operation, continue on failure. */
+    }
     trackEvent('cookie_consent', { action: 'decline_optional' });
     finishConsent();
   };
@@ -60,7 +76,9 @@ export default function CookieBanner() {
         COOKIE_CONSENT_KEY,
         JSON.stringify({ ...preferences, essential: true, timestamp: Date.now() })
       );
-    } catch (_) {}
+    } catch (_) {
+      /* Optional operation, continue on failure. */
+    }
     trackEvent('cookie_consent', { action: 'custom', ...preferences });
     finishConsent();
   };
@@ -90,7 +108,8 @@ export default function CookieBanner() {
               We value your study privacy
             </h3>
             <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 leading-relaxed">
-              e-Mate AI uses essential cookies to save your notebooks, protect study sessions, and provide performance analytics. Read our{' '}
+              e-Mate AI uses essential cookies to save your notebooks, protect study sessions, and
+              provide performance analytics. Read our{' '}
               <Link
                 href="/privacy"
                 className="text-blue-600 dark:text-blue-400 underline underline-offset-2 hover:text-blue-700"
@@ -103,7 +122,8 @@ export default function CookieBanner() {
                 className="text-blue-600 dark:text-blue-400 underline underline-offset-2 hover:text-blue-700"
               >
                 Terms
-              </Link>.
+              </Link>
+              .
             </p>
           </div>
         </div>
@@ -112,15 +132,21 @@ export default function CookieBanner() {
           <div className="my-3 space-y-2 border-t border-zinc-200 dark:border-zinc-800 pt-3">
             <div className="flex items-center justify-between text-xs py-1">
               <div>
-                <span className="font-semibold block text-zinc-900 dark:text-zinc-200">Strictly Necessary</span>
+                <span className="font-semibold block text-zinc-900 dark:text-zinc-200">
+                  Strictly Necessary
+                </span>
                 <span className="text-[11px] text-zinc-500">Authentication & syllabus state</span>
               </div>
-              <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400">Required</span>
+              <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                Required
+              </span>
             </div>
 
             <div className="flex items-center justify-between text-xs py-1">
               <div>
-                <span className="font-semibold block text-zinc-900 dark:text-zinc-200">Analytics & Performance</span>
+                <span className="font-semibold block text-zinc-900 dark:text-zinc-200">
+                  Analytics & Performance
+                </span>
                 <span className="text-[11px] text-zinc-500">Helps us optimize query latency</span>
               </div>
               <input
@@ -133,8 +159,12 @@ export default function CookieBanner() {
 
             <div className="flex items-center justify-between text-xs py-1">
               <div>
-                <span className="font-semibold block text-zinc-900 dark:text-zinc-200">Functional & Themes</span>
-                <span className="text-[11px] text-zinc-500">Saves your dark mode & sidebar width</span>
+                <span className="font-semibold block text-zinc-900 dark:text-zinc-200">
+                  Functional & Themes
+                </span>
+                <span className="text-[11px] text-zinc-500">
+                  Saves your dark mode & sidebar width
+                </span>
               </div>
               <input
                 type="checkbox"
@@ -145,20 +175,14 @@ export default function CookieBanner() {
             </div>
 
             <div className="flex gap-2 pt-2">
-              <Button
-                onClick={handleSavePreferences}
-                className="flex-1"
-              >
+              <Button onClick={handleSavePreferences} className="flex-1">
                 Save Preferences
               </Button>
             </div>
           </div>
         ) : (
           <div className="flex flex-col sm:flex-row items-center gap-2 pt-1">
-            <Button
-              onClick={handleAcceptAll}
-              className="w-full sm:flex-1"
-            >
+            <Button onClick={handleAcceptAll} className="w-full sm:flex-1">
               <Check size={14} />
               Accept All
             </Button>

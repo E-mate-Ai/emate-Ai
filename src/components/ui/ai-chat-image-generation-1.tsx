@@ -12,7 +12,11 @@ export interface ImageGenerationProps {
   duration?: number;
 }
 
-export const ImageGeneration = ({ children, startingDelay = 1500, duration = 20000 }: ImageGenerationProps) => {
+export const ImageGeneration = ({
+  children,
+  startingDelay = 1500,
+  duration = 20000,
+}: ImageGenerationProps) => {
   const [progress, setProgress] = React.useState(0);
   const [loadingState, setLoadingState] = React.useState<'starting' | 'generating' | 'completed'>(
     'starting'

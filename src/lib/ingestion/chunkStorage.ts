@@ -61,7 +61,7 @@ export async function storeDocumentAndChunks(
     }
 
     // 2. Insert parent document row
-    const insertPayload: Record<string, any> = {
+    const insertPayload: Record<string, unknown> = {
       user_id: userId,
       file_name: document.fileName,
       file_type: document.fileType,
@@ -84,7 +84,9 @@ export async function storeDocumentAndChunks(
       .single();
 
     if (docError || !docRow) {
-      throw new Error(`Failed to insert document metadata: ${docError?.message || 'Unknown database error'}`);
+      throw new Error(
+        `Failed to insert document metadata: ${docError?.message || 'Unknown database error'}`
+      );
     }
 
     const documentId = docRow.id as string;
@@ -150,7 +152,7 @@ export async function storeDocumentAndChunks(
       embeddingProvider,
       storedChunks,
     };
-  } catch (err: any) {
+  } catch (err) {
     return {
       success: false,
       documentId: '',
@@ -173,26 +175,35 @@ export async function populateMissingChunkEmbeddings(
 
   const { data: chunks, error } = await supabase
     .from('document_chunks')
-    .select('id, text')
+    .select('id, text, metadata')
     .eq('document_id', documentId)
-    .is('embedding', null)
+    .or(
+      'embedding.is.null,metadata->>embeddingProvider.eq.local_fallback,metadata->>embeddingProvider.is.null'
+    )
     .order('position_index', { ascending: true });
 
   if (error || !chunks || chunks.length === 0) {
     return { updatedCount: 0, provider: 'none' };
   }
 
-  const texts = chunks.map((c: any) => c.text);
+  const texts = chunks.map((c) => c.text);
   const { embeddings, provider } = await generateEmbeddings(texts);
 
+  let updatedCount = 0;
   for (let i = 0; i < chunks.length; i++) {
-    await supabase
+    if (provider === 'local_fallback' && chunks[i].metadata?.embeddingProvider === 'local_fallback')
+      continue;
+    const { error: updateError } = await supabase
       .from('document_chunks')
-      .update({ embedding: embeddings[i] })
+      .update({
+        embedding: embeddings[i],
+        metadata: { ...chunks[i].metadata, embeddingProvider: provider },
+      })
       .eq('id', chunks[i].id);
+    if (!updateError) updatedCount++;
   }
 
-  return { updatedCount: chunks.length, provider };
+  return { updatedCount, provider };
 }
 
 /**
@@ -214,7 +225,7 @@ export async function getStoredChunksByDocumentId(
     return [];
   }
 
-  return data.map((row: any) => ({
+  return data.map((row) => ({
     id: row.id,
     source: row.source,
     pageOrSection: row.page_or_section || undefined,

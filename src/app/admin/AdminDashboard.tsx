@@ -1,6 +1,20 @@
 'use client';
+import {
+  formatRelTime,
+  formatAbsTime,
+  fmtNum,
+  STATUS_RING,
+  STATUS_DOT,
+  StatCard,
+  DetailStat,
+  Panel,
+  LiveBadge,
+  EmptyRow,
+} from './DashboardPanels';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import NextImage from 'next/image';
+
 import Link from 'next/link';
 import {
   Activity,
@@ -8,567 +22,59 @@ import {
   Bot,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  Cpu,
-  Database,
-  Globe,
   LayoutDashboard,
+  Download,
   MessageSquare,
   NotebookPen,
   RefreshCw,
   Server,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Users,
-  Wifi,
-  WifiOff,
-  Zap,
 } from 'lucide-react';
-import { ALL_FREE_MODELS, type AIModelDefinition } from '@/lib/modelConfig';
+import { ALL_FREE_MODELS } from '@/lib/modelConfig';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type Metrics = {
-  totalUsers: number;
-  totalChatSessions: number;
-  totalNotebooks: number;
-  activeUsers: number;
-  guestUsers: number;
-  referrals: number;
-  healthIssues: number;
-};
-
-type ActivityRow = {
-  id: string;
-  type: string;
-  user: string;
-  description: string;
-  time: string;
-};
-
-type UserRow = {
-  id: string;
-  email?: string | null;
-  full_name?: string | null;
-  avatar_url?: string | null;
-  created_at?: string | null;
-  last_sign_in_at?: string | null;
-  updated_at?: string | null;
-  provider?: string | null;
-};
-
-type CreditRow = {
-  id: string;
-  email: string;
-  name: string;
-  plan: string;
-  lastActive: string;
-  status: string;
-};
-
-type HealthRow = {
-  id: string;
-  name: string;
-  status: 'healthy' | 'warning' | 'critical';
-  detail: string;
-  value: string;
-};
-
-type FeatureFlag = {
-  id: string;
-  label: string;
-  enabled: boolean;
-  description: string;
-  updatedAt: string;
-};
-
-export type AdminSection =
-  | 'overview'
-  | 'activity'
-  | 'users'
-  | 'system-health'
-  | 'model-routing'
-  | 'feature-controls';
-
-const SECTION_DETAILS: Record<AdminSection, { title: string; description: string }> = {
-  overview: {
-    title: 'Operations overview',
-    description: 'Monitor usage, system health, and AI configuration.',
-  },
-  activity: {
-    title: 'Activity log',
-    description: 'Review recent chat and notebook activity across the workspace.',
-  },
-  users: {
-    title: 'User management',
-    description: 'Review registered accounts, profile details, and recent activity.',
-  },
-  'system-health': {
-    title: 'System health',
-    description: 'Inspect service connectivity, latency, and operational readiness.',
-  },
-  'model-routing': {
-    title: 'Model routing',
-    description: 'Choose the default AI engine and control which models are available.',
-  },
-  'feature-controls': {
-    title: 'Feature controls',
-    description: 'Manage maintenance, referrals, model selection, and experimental features.',
-  },
-};
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function formatRelTime(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '—';
-  const diff = (Date.now() - d.getTime()) / 1000;
-  if (diff < 60) return `${Math.floor(diff)}s ago`;
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
-  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
-}
-
-function formatAbsTime(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '—';
-  return d.toLocaleString([], {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
-
-function fmtNum(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return String(n);
-}
-
-const STATUS_RING: Record<string, string> = {
-  healthy: 'bg-emerald-500/10 text-emerald-700 border border-emerald-500/25',
-  warning: 'bg-amber-500/10 text-amber-700 border border-amber-500/25',
-  critical: 'bg-red-500/10 text-red-700 border border-red-500/25',
-};
-
-const STATUS_DOT: Record<string, string> = {
-  healthy: 'bg-emerald-400',
-  warning: 'bg-amber-400',
-  critical: 'bg-red-400',
-};
-
-// ─── Sub-components ───────────────────────────────────────────────────────────
-
-function StatCard({
-  label,
-  value,
-  icon: Icon,
-  accent = 'default',
-  sub,
-}: {
-  label: string;
-  value: number | string;
-  icon: React.ElementType;
-  accent?: 'default' | 'blue' | 'purple' | 'amber';
-  sub?: string;
-}) {
-  const accentMap: Record<string, string> = {
-    default: 'text-emerald-700',
-    blue: 'text-blue-700',
-    purple: 'text-violet-700',
-    amber: 'text-amber-700',
-  };
-  const bgMap: Record<string, string> = {
-    default: 'bg-emerald-500/10',
-    blue: 'bg-blue-500/10',
-    purple: 'bg-violet-500/10',
-    amber: 'bg-amber-500/10',
-  };
-
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-lg shadow-slate-900/5 flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <span className="text-sm text-slate-600">{label}</span>
-        <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${bgMap[accent]}`}>
-          <Icon size={16} className={accentMap[accent]} />
-        </span>
-      </div>
-      <div className="text-3xl font-bold text-slate-900 tabular-nums">{value}</div>
-      {sub && <div className="text-xs text-slate-500">{sub}</div>}
-    </div>
-  );
-}
-
-function DetailStat({
-  label,
-  value,
-  note,
-}: {
-  label: string;
-  value: string | number;
-  note: string;
-}) {
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm shadow-slate-900/[0.02]">
-      <div className="text-xs font-medium text-slate-500">{label}</div>
-      <div className="mt-1 text-xl font-semibold tracking-tight text-slate-900">{value}</div>
-      <div className="mt-0.5 truncate text-[11px] text-slate-500">{note}</div>
-    </div>
-  );
-}
-
-function Panel({
-  title,
-  children,
-  action,
-}: {
-  title: string;
-  children: React.ReactNode;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-        {action}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function LiveBadge({ updatedAt }: { updatedAt: string | null }) {
-  return (
-    <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
-      <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-      {updatedAt ? `Updated ${formatRelTime(updatedAt)}` : 'Live'}
-    </div>
-  );
-}
-
-function EmptyRow({ cols, label }: { cols: number; label?: string }) {
-  return (
-    <tr>
-      <td colSpan={cols} className="px-4 py-8 text-center text-sm text-slate-500">
-        {label ?? 'No data yet'}
-      </td>
-    </tr>
-  );
-}
-
-async function postAdminAction(payload: Record<string, unknown>) {
-  const response = await fetch('/api/admin', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data?.ok) {
-    throw new Error(data?.error || `Admin action failed (${response.status}).`);
-  }
-  return data;
-}
-
-// ─── Main Dashboard ───────────────────────────────────────────────────────────
-
-export default function AdminDashboard({ section = 'overview' }: { section?: AdminSection }) {
-  const [metrics, setMetrics] = useState<Metrics | null>(null);
-  const [users, setUsers] = useState<UserRow[]>([]);
-  const [activity, setActivity] = useState<ActivityRow[]>([]);
-  const [credits, setCredits] = useState<CreditRow[]>([]);
-  const [health, setHealth] = useState<HealthRow[]>([]);
-  const [flags, setFlags] = useState<FeatureFlag[]>([]);
-  const [modelConfig, setModelConfig] = useState<{
-    activeEngineForEmate: string;
-    enabledModelIds: string[];
-    modelSelectorEnabled: boolean;
-  }>({
-    activeEngineForEmate: 'google/gemini-2.0-flash:free',
-    enabledModelIds: [],
-    modelSelectorEnabled: true,
-  });
-  const [availableModels, setAvailableModels] = useState<AIModelDefinition[]>([]);
-
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [lastRefreshed, setLastRefreshed] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [modelFeedback, setModelFeedback] = useState<string | null>(null);
-  const [mode, setMode] = useState<string>('');
-  const [settingsStorageAvailable, setSettingsStorageAvailable] = useState(false);
-  const [settingsStorageError, setSettingsStorageError] = useState<string | null>(null);
-  const [userDataWarning, setUserDataWarning] = useState<string | null>(null);
-  const [savingFlagId, setSavingFlagId] = useState<string | null>(null);
-  const [savingModelId, setSavingModelId] = useState<string | null>(null);
-  const [savingEngine, setSavingEngine] = useState(false);
-
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  // ── Data fetching ──────────────────────────────────────────────────────────
-
-  const fetchAll = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    else setRefreshing(true);
-    setError(null);
-
-    try {
-      const safeJson = async (res: Response | null) => {
-        if (!res) throw new Error('Unable to reach the admin API. Check the server connection.');
-        const data = await res.json().catch(() => null);
-        if (!res.ok || data?.ok === false) {
-          throw new Error(data?.error || `Admin API returned ${res.status}.`);
-        }
-        return data;
-      };
-
-      const [overviewRes, usersRes, activityRes, creditsRes, healthRes, flagsRes, modelConfigRes] =
-        await Promise.all([
-          fetch('/api/admin?action=overview').catch(() => null),
-          fetch('/api/admin?action=users').catch(() => null),
-          fetch('/api/admin?action=activity').catch(() => null),
-          fetch('/api/admin?action=credits').catch(() => null),
-          fetch('/api/admin?action=health').catch(() => null),
-          fetch('/api/admin?action=flags').catch(() => null),
-          fetch('/api/admin?action=model-config').catch(() => null),
-        ]);
-
-      const [
-        overviewData,
-        usersData,
-        activityData,
-        creditsData,
-        healthData,
-        flagsData,
-        modelConfigData,
-      ] = await Promise.all([
-        safeJson(overviewRes),
-        safeJson(usersRes),
-        safeJson(activityRes),
-        safeJson(creditsRes),
-        safeJson(healthRes),
-        safeJson(flagsRes),
-        safeJson(modelConfigRes),
-      ]);
-
-      if (!overviewData) {
-        throw new Error('Failed to connect to admin API. Make sure the dev server is running.');
-      }
-
-      setMetrics(overviewData.metrics ?? null);
-      setMode(overviewData.mode ?? '');
-      setUsers(usersData?.users ?? []);
-      setUserDataWarning(usersData?.warning || overviewData?.warning || null);
-      setActivity(activityData?.activity ?? []);
-      setCredits(creditsData?.credits ?? []);
-      setHealth(healthData?.health ?? []);
-      setFlags(flagsData?.flags ?? []);
-      const storageAvailable = Boolean(
-        flagsData?.storageAvailable && modelConfigData?.storageAvailable
-      );
-      setSettingsStorageAvailable(storageAvailable);
-      setSettingsStorageError(
-        storageAvailable
-          ? null
-          : flagsData?.storageError ||
-              modelConfigData?.storageError ||
-              'Admin settings storage is unavailable.'
-      );
-      if (modelConfigData?.config) setModelConfig(modelConfigData.config);
-      if (modelConfigData?.allModels) setAvailableModels(modelConfigData.allModels);
-      setLastRefreshed(new Date().toISOString());
-    } catch (err: any) {
-      setError(err?.message ?? 'Unable to fetch admin data');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
-  // Initial load + auto-refresh every 30 seconds
-  useEffect(() => {
-    fetchAll(false);
-    timerRef.current = setInterval(() => fetchAll(true), 30_000);
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [fetchAll]);
-
-  // ── Actions ────────────────────────────────────────────────────────────────
-
-  const toggleFlag = async (flagId: string, enabled: boolean) => {
-    if (!settingsStorageAvailable || savingFlagId) return;
-    setSavingFlagId(flagId);
-    setError(null);
-    try {
-      const data = await postAdminAction({ action: 'toggle-flag', flagId, enabled });
-      setFlags((cur) =>
-        cur.map((f) =>
-          f.id === flagId ? { ...f, enabled: data.flag.enabled, updatedAt: data.flag.updatedAt } : f
-        )
-      );
-      if (flagId === 'openrouterModelSelector') {
-        setModelConfig((current) => ({ ...current, modelSelectorEnabled: data.flag.enabled }));
-      }
-      setModelFeedback(`${data.flag.label} ${enabled ? 'enabled' : 'disabled'}`);
-      window.setTimeout(() => setModelFeedback(null), 3000);
-    } catch (err: any) {
-      setError(err?.message ?? 'Unable to update feature flag');
-    } finally {
-      setSavingFlagId(null);
-    }
-  };
-
-  const switchActiveEngine = async (engineId: string) => {
-    if (!settingsStorageAvailable || savingEngine) return;
-    setSavingEngine(true);
-    setError(null);
-    try {
-      const data = await postAdminAction({ action: 'switch-active-model', modelId: engineId });
-      if (data.config) setModelConfig(data.config);
-      setModelFeedback(`e-Mate engine switched to ${engineId}`);
-      window.setTimeout(() => setModelFeedback(null), 3500);
-    } catch (err: any) {
-      setError(err?.message ?? 'Failed to switch engine');
-    } finally {
-      setSavingEngine(false);
-    }
-  };
-
-  const toggleModelPermitted = async (modelId: string, enabled: boolean) => {
-    if (!settingsStorageAvailable || savingModelId) return;
-    setSavingModelId(modelId);
-    setError(null);
-    const nextList = enabled
-      ? [...new Set([...modelConfig.enabledModelIds, modelId])]
-      : modelConfig.enabledModelIds.filter((id) => id !== modelId);
-    try {
-      const data = await postAdminAction({
-        action: 'update-model-config',
-        config: { enabledModelIds: nextList },
-      });
-      if (data.config) setModelConfig(data.config);
-      setModelFeedback(`${modelId} ${enabled ? 'enabled' : 'hidden'}`);
-      window.setTimeout(() => setModelFeedback(null), 3000);
-    } catch (err: any) {
-      setError(err?.message ?? 'Failed to update model');
-    } finally {
-      setSavingModelId(null);
-    }
-  };
-
-  const toggleModelSelectorVisibility = (enabled: boolean) =>
-    toggleFlag('openrouterModelSelector', enabled);
-
-  const enabledModels = modelConfig.enabledModelIds.length
-    ? modelConfig.enabledModelIds.length
-    : availableModels.length || ALL_FREE_MODELS.length;
-  const healthyServices = health.filter((item) => item.status === 'healthy').length;
-  const attentionServices = health.length - healthyServices;
-  const enabledFlags = flags.filter((flag) => flag.enabled).length;
-  const summaryBySection: Partial<
-    Record<AdminSection, Array<{ label: string; value: string | number; note: string }>>
-  > = {
-    activity: [
-      {
-        label: 'Recent events',
-        value: activity.length,
-        note: 'Events in the latest activity feed',
-      },
-      {
-        label: 'Chat sessions',
-        value: activity.filter((item) => item.type === 'chat').length,
-        note: 'Recent chat activity',
-      },
-      {
-        label: 'Notebook updates',
-        value: activity.filter((item) => item.type === 'notebook').length,
-        note: 'Recent notebook activity',
-      },
-      {
-        label: 'Latest event',
-        value: activity[0] ? formatRelTime(activity[0].time) : '—',
-        note: 'Most recent recorded event',
-      },
-    ],
-    users: [
-      {
-        label: 'Total users',
-        value: fmtNum(metrics?.totalUsers ?? 0),
-        note: 'Registered profiles',
-      },
-      {
-        label: 'Active users',
-        value: fmtNum(metrics?.activeUsers ?? 0),
-        note: 'Profiles updated in the last 30 days',
-      },
-      { label: 'Profiles shown', value: users.length, note: 'Latest registered users loaded' },
-      { label: 'Account records', value: credits.length, note: 'Recent account activity loaded' },
-    ],
-    'system-health': [
-      { label: 'Services checked', value: health.length, note: 'Configured dependency checks' },
-      { label: 'Healthy', value: healthyServices, note: 'Services responding normally' },
-      { label: 'Needs attention', value: attentionServices, note: 'Warnings or failed checks' },
-      {
-        label: 'Last check',
-        value: lastRefreshed ? formatRelTime(lastRefreshed) : '—',
-        note: 'Dashboard health refresh',
-      },
-    ],
-    'model-routing': [
-      {
-        label: 'Models available',
-        value: availableModels.length || ALL_FREE_MODELS.length,
-        note: 'Curated free model catalog',
-      },
-      { label: 'Models enabled', value: enabledModels, note: 'Visible in the user model picker' },
-      {
-        label: 'User model picker',
-        value: modelConfig.modelSelectorEnabled ? 'Enabled' : 'Disabled',
-        note: 'Composer model selection',
-      },
-      {
-        label: 'Default engine',
-        value:
-          modelConfig.activeEngineForEmate.split('/').pop() || modelConfig.activeEngineForEmate,
-        note: 'Engine behind e-Mate',
-      },
-    ],
-    'feature-controls': [
-      {
-        label: 'Features enabled',
-        value: enabledFlags,
-        note: `Of ${flags.length} configured controls`,
-      },
-      {
-        label: 'Features disabled',
-        value: flags.length - enabledFlags,
-        note: 'Currently switched off',
-      },
-      {
-        label: 'Settings storage',
-        value: settingsStorageAvailable ? 'Connected' : 'Read-only',
-        note: 'Persistent configuration status',
-      },
-      {
-        label: 'Last refreshed',
-        value: lastRefreshed ? formatRelTime(lastRefreshed) : '—',
-        note: 'Current feature flag snapshot',
-      },
-    ],
-  };
-
-  // ── Render ─────────────────────────────────────────────────────────────────
-
+import { useAdminDashboard, AdminSection, SECTION_DETAILS } from './useAdminDashboard';
+export type { AdminSection } from './useAdminDashboard';
+const DownloadManager = dynamic(() => import('./downloads/Manager'));
+export default function AdminDashboard(props: { section?: AdminSection }) {
+  const {
+    section,
+    metrics,
+    users,
+    activity,
+    credits,
+    health,
+    flags,
+    modelConfig,
+    availableModels,
+    loading,
+    refreshing,
+    lastRefreshed,
+    error,
+    modelFeedback,
+    mode,
+    settingsStorageAvailable,
+    settingsStorageError,
+    userDataWarning,
+    savingFlagId,
+    savingModelId,
+    savingEngine,
+    fetchAll,
+    toggleFlag,
+    switchActiveEngine,
+    toggleModelPermitted,
+    toggleModelSelectorVisibility,
+    summaryBySection,
+  } = useAdminDashboard(props);
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
       <aside className="sticky top-0 z-30 border-b border-slate-200 bg-white md:fixed md:inset-y-0 md:left-0 md:flex md:w-60 md:flex-col md:border-b-0 md:border-r">
         <div className="flex h-[68px] items-center gap-3 border-b border-slate-100 px-5">
-          <img
+          <NextImage
+            unoptimized
             src="/asset/images/e.svg"
             alt="e-Mate logo"
             width={40}
@@ -593,6 +99,7 @@ export default function AdminDashboard({ section = 'overview' }: { section?: Adm
             { id: 'overview' as AdminSection, label: 'Overview', icon: LayoutDashboard },
             { id: 'activity', label: 'Activity', icon: Activity },
             { id: 'users', label: 'Users', icon: Users },
+            { id: 'downloads', label: 'Download Manager', icon: Download },
             { id: 'system-health', label: 'System health', icon: Server },
           ].map(({ id, label, icon: Icon }) => (
             <Link
@@ -664,19 +171,23 @@ export default function AdminDashboard({ section = 'overview' }: { section?: Adm
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => fetchAll(true)}
+                onClick={() =>
+                  section === 'downloads'
+                    ? window.dispatchEvent(new Event('refresh-downloads'))
+                    : fetchAll(true)
+                }
                 disabled={refreshing}
                 className="flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
               >
                 <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
                 Refresh
               </button>
-              <a
+              <Link
                 href="/"
                 className="flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
               >
                 ← Back to app
-              </a>
+              </Link>
             </div>
           </header>
 
@@ -729,7 +240,9 @@ export default function AdminDashboard({ section = 'overview' }: { section?: Adm
               </div>
             )}
 
-          {loading ? (
+          {section === 'downloads' ? (
+            <DownloadManager />
+          ) : loading ? (
             <div className="space-y-4">
               {[...Array(3)].map((_, i) => (
                 <div
@@ -892,7 +405,9 @@ export default function AdminDashboard({ section = 'overview' }: { section?: Adm
                                 </td>
                                 <td className="px-4 py-3 text-right text-xs text-slate-500 whitespace-nowrap">
                                   {u.last_sign_in_at || u.updated_at || u.created_at
-                                    ? formatRelTime(u.last_sign_in_at || u.updated_at || u.created_at || '')
+                                    ? formatRelTime(
+                                        u.last_sign_in_at || u.updated_at || u.created_at || ''
+                                      )
                                     : '—'}
                                 </td>
                               </tr>
@@ -1035,7 +550,8 @@ export default function AdminDashboard({ section = 'overview' }: { section?: Adm
                     <div className="rounded-2xl border border-blue-200 bg-blue-50 p-5 mb-5">
                       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-blue-100">
                         <div className="flex items-center gap-3">
-                          <img
+                          <NextImage
+                            unoptimized
                             src="/asset/images/e.svg"
                             alt="e-Mate logo"
                             width={38}
@@ -1199,7 +715,8 @@ export default function AdminDashboard({ section = 'overview' }: { section?: Adm
                               >
                                 <div className="flex items-center gap-2.5 min-w-0 pr-3">
                                   {isEmate ? (
-                                    <img
+                                    <NextImage
+                                      unoptimized
                                       src="/asset/images/e.svg"
                                       alt="e-Mate"
                                       width={24}

@@ -16,12 +16,14 @@ export default function BlueDotMatrix() {
             <span
               className="blue-dot-matrix__cell"
               key={index}
-              style={{
-                '--row': row,
-                '--column': column,
-                '--wave-delay': `${-((row + column * 0.72) % 40) * 0.075}s`,
-                '--dot-variation': `${((row * 17 + column * 31) % 7) * 0.035}`,
-              } as React.CSSProperties}
+              style={
+                {
+                  '--row': row,
+                  '--column': column,
+                  '--wave-delay': `${-((row + column * 0.72) % 40) * 0.075}s`,
+                  '--dot-variation': `${((row * 17 + column * 31) % 7) * 0.035}`,
+                } as React.CSSProperties
+              }
             >
               <span className="blue-dot-matrix__dot" />
             </span>

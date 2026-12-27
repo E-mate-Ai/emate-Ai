@@ -14,7 +14,6 @@ export default function FannedHeroCardsPreview({
 
   return (
     <div className="relative w-full py-4 sm:py-8 flex items-center justify-center select-none overflow-visible">
-
       {/* ── 3D Orbital Rings (Matching Reference Image) ── */}
       <svg
         className="pointer-events-none absolute w-[125%] max-w-[620px] h-[320px] z-10 opacity-70 dark:opacity-40"
@@ -42,12 +41,26 @@ export default function FannedHeroCardsPreview({
           strokeWidth="1.8"
         />
         <defs>
-          <linearGradient id="ringGradient1" x1="50" y1="90" x2="550" y2="230" gradientUnits="userSpaceOnUse">
+          <linearGradient
+            id="ringGradient1"
+            x1="50"
+            y1="90"
+            x2="550"
+            y2="230"
+            gradientUnits="userSpaceOnUse"
+          >
             <stop stopColor="#a855f7" stopOpacity="0.2" />
             <stop offset="0.5" stopColor="#3b82f6" stopOpacity="0.8" />
             <stop offset="1" stopColor="#60a5fa" stopOpacity="0.1" />
           </linearGradient>
-          <linearGradient id="ringGradient2" x1="60" y1="210" x2="540" y2="110" gradientUnits="userSpaceOnUse">
+          <linearGradient
+            id="ringGradient2"
+            x1="60"
+            y1="210"
+            x2="540"
+            y2="110"
+            gradientUnits="userSpaceOnUse"
+          >
             <stop stopColor="#60a5fa" stopOpacity="0.1" />
             <stop offset="0.5" stopColor="#818cf8" stopOpacity="0.75" />
             <stop offset="1" stopColor="#c084fc" stopOpacity="0.1" />
@@ -57,7 +70,6 @@ export default function FannedHeroCardsPreview({
 
       {/* ── 3 Fanned Cards Container (Scales gracefully on mobile) ── */}
       <div className="relative flex items-center justify-center w-full max-w-[560px] h-[340px] sm:h-[390px] scale-[0.82] xs:scale-[0.92] sm:scale-100 origin-center">
-
         {/* ════ CARD 1: EYE (Left, Tilted -9deg) ════ */}
         <div
           onClick={() => onSelectDeck?.('Human Eye Anatomy')}
@@ -68,9 +80,7 @@ export default function FannedHeroCardsPreview({
             <div className="h-5 w-5 rounded-full bg-indigo-100 dark:bg-indigo-950 flex items-center justify-center text-[10px]">
               👁️
             </div>
-            <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-              Eye
-            </span>
+            <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Eye</span>
             <div className="w-4" />
           </div>
 
@@ -79,19 +89,74 @@ export default function FannedHeroCardsPreview({
             {/* Eye anatomical SVG */}
             <svg viewBox="0 0 160 130" className="w-full h-full">
               {/* Outer Sclera */}
-              <circle cx="85" cy="65" r="46" fill="#fef08a" stroke="#ca8a04" strokeWidth="2" opacity="0.65" />
+              <circle
+                cx="85"
+                cy="65"
+                r="46"
+                fill="#fef08a"
+                stroke="#ca8a04"
+                strokeWidth="2"
+                opacity="0.65"
+              />
               {/* Cornea bulge */}
-              <path d="M 52 40 A 42 42 0 0 0 52 90 A 46 46 0 0 1 52 40 Z" fill="#bae6fd" stroke="#0284c7" strokeWidth="2" />
+              <path
+                d="M 52 40 A 42 42 0 0 0 52 90 A 46 46 0 0 1 52 40 Z"
+                fill="#bae6fd"
+                stroke="#0284c7"
+                strokeWidth="2"
+              />
               {/* Lens */}
-              <ellipse cx="66" cy="65" rx="7" ry="20" fill="#e0f2fe" stroke="#38bdf8" strokeWidth="2" />
+              <ellipse
+                cx="66"
+                cy="65"
+                rx="7"
+                ry="20"
+                fill="#e0f2fe"
+                stroke="#38bdf8"
+                strokeWidth="2"
+              />
               {/* Retina lines */}
-              <path d="M 85 24 Q 120 40 120 65 Q 120 90 85 106" stroke="#ef4444" strokeWidth="2.5" fill="none" />
+              <path
+                d="M 85 24 Q 120 40 120 65 Q 120 90 85 106"
+                stroke="#ef4444"
+                strokeWidth="2.5"
+                fill="none"
+              />
               {/* Optic nerve */}
-              <path d="M 125 60 L 150 56 L 150 74 L 125 70 Z" fill="#fed7aa" stroke="#ea580c" strokeWidth="1.8" />
+              <path
+                d="M 125 60 L 150 56 L 150 74 L 125 70 Z"
+                fill="#fed7aa"
+                stroke="#ea580c"
+                strokeWidth="1.8"
+              />
               {/* Pointer lines */}
-              <line x1="52" y1="46" x2="30" y2="34" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="2 2" />
-              <line x1="88" y1="26" x2="115" y2="16" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="2 2" />
-              <line x1="125" y1="65" x2="148" y2="65" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="2 2" />
+              <line
+                x1="52"
+                y1="46"
+                x2="30"
+                y2="34"
+                stroke="#94a3b8"
+                strokeWidth="1.2"
+                strokeDasharray="2 2"
+              />
+              <line
+                x1="88"
+                y1="26"
+                x2="115"
+                y2="16"
+                stroke="#94a3b8"
+                strokeWidth="1.2"
+                strokeDasharray="2 2"
+              />
+              <line
+                x1="125"
+                y1="65"
+                x2="148"
+                y2="65"
+                stroke="#94a3b8"
+                strokeWidth="1.2"
+                strokeDasharray="2 2"
+              />
             </svg>
 
             {/* Label capsules */}
@@ -189,8 +254,24 @@ export default function FannedHeroCardsPreview({
               />
 
               {/* Pointer lines */}
-              <line x1="50" y1="28" x2="25" y2="20" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="2 2" />
-              <line x1="125" y1="32" x2="148" y2="22" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="2 2" />
+              <line
+                x1="50"
+                y1="28"
+                x2="25"
+                y2="20"
+                stroke="#94a3b8"
+                strokeWidth="1.2"
+                strokeDasharray="2 2"
+              />
+              <line
+                x1="125"
+                y1="32"
+                x2="148"
+                y2="22"
+                stroke="#94a3b8"
+                strokeWidth="1.2"
+                strokeDasharray="2 2"
+              />
               <line x1="78" y1="96" x2="78" y2="120" stroke="#be185d" strokeWidth="1.8" />
             </svg>
 
@@ -251,7 +332,15 @@ export default function FannedHeroCardsPreview({
             {/* Mitochondria anatomical SVG */}
             <svg viewBox="0 0 160 120" className="w-full h-full">
               {/* Outer Membrane */}
-              <ellipse cx="80" cy="60" rx="60" ry="32" fill="#ffe4e6" stroke="#f43f5e" strokeWidth="2.5" />
+              <ellipse
+                cx="80"
+                cy="60"
+                rx="60"
+                ry="32"
+                fill="#ffe4e6"
+                stroke="#f43f5e"
+                strokeWidth="2.5"
+              />
               {/* Inner Cristae Folds */}
               <path
                 d="M 35 60 C 45 42 55 42 60 60 C 65 75 75 75 80 60 C 85 45 95 45 100 60 C 105 75 115 75 125 60"
@@ -268,7 +357,15 @@ export default function FannedHeroCardsPreview({
                 fill="none"
               />
               {/* Pointer lines */}
-              <line x1="60" y1="40" x2="80" y2="20" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="2 2" />
+              <line
+                x1="60"
+                y1="40"
+                x2="80"
+                y2="20"
+                stroke="#94a3b8"
+                strokeWidth="1.2"
+                strokeDasharray="2 2"
+              />
               <line x1="80" y1="62" x2="110" y2="88" stroke="#be185d" strokeWidth="1.6" />
             </svg>
 
@@ -298,10 +395,7 @@ export default function FannedHeroCardsPreview({
             {mitoAnswerChecked ? '✓ Cristae (ATP Synthesis)' : 'Check The Answer'}
           </button>
         </div>
-
       </div>
-
     </div>
   );
 }
-

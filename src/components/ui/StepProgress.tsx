@@ -64,7 +64,13 @@ export default function StepProgress({ steps, duration = 1600, active }: StepPro
                   {isDone ? (
                     // checkmark svg
                     <svg viewBox="0 0 12 12" fill="none" className="w-3 h-3">
-                      <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      <path
+                        d="M2 6l3 3 5-5"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
                     </svg>
                   ) : isActive ? (
                     <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
@@ -94,4 +100,3 @@ export default function StepProgress({ steps, duration = 1600, active }: StepPro
     </AnimatePresence>
   );
 }
-

@@ -124,11 +124,7 @@ export default function RazorpayCheckout({
       disabled={loading}
       className={`cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
     >
-      {children ?? (
-        <>
-          Pay with UPI / Cards (₹{amount.toLocaleString('en-IN')})
-        </>
-      )}
+      {children ?? <>Pay with UPI / Cards (₹{amount.toLocaleString('en-IN')})</>}
     </button>
   );
 }

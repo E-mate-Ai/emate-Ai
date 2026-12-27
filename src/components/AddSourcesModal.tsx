@@ -1,19 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  X,
-  Plus,
-  Globe,
-  Clipboard,
-  UploadCloud,
-  FileText,
-  ExternalLink,
-  Check,
-  AlertCircle,
-  FolderOpen,
-  File,
-} from 'lucide-react';
+import { X, Plus, Globe, Clipboard, FileText, FolderOpen } from 'lucide-react';
 import DeleteButton from '@/components/ui/DeleteButton';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -77,10 +65,7 @@ const DriveIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
       d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z"
       fill="#00832d"
     />
-    <path
-      d="m59.8 53-16.15-28-16.15 28h32.3z"
-      fill="#2684fc"
-    />
+    <path d="m59.8 53-16.15-28-16.15 28h32.3z" fill="#2684fc" />
     <path
       d="m73.55 76.8 6.65-11.55c.8-1.4 1.2-2.95 1.2-4.5s-.4-3.1-1.2-4.5l-25.4-44c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 27.5 47.65z"
       fill="#ffba00"
@@ -88,9 +73,15 @@ const DriveIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
   </svg>
 );
 
-export default function AddSourcesModal({ isOpen, onClose, subject: initialSubject }: AddSourcesModalProps) {
+export default function AddSourcesModal({
+  isOpen,
+  onClose,
+  subject: initialSubject,
+}: AddSourcesModalProps) {
   const [sources, setSources] = useState<SourceItem[]>([]);
-  const [activeInputMode, setActiveInputMode] = useState<'none' | 'drive' | 'website' | 'text'>('none');
+  const [activeInputMode, setActiveInputMode] = useState<'none' | 'drive' | 'website' | 'text'>(
+    'none'
+  );
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [driveUrl, setDriveUrl] = useState('');
   const [pastedTextTitle, setPastedTextTitle] = useState('');
@@ -106,7 +97,9 @@ export default function AddSourcesModal({ isOpen, onClose, subject: initialSubje
   // Load existing sources whenever subject or modal open state changes
   useEffect(() => {
     if (!isOpen) return;
-    const targetSubj = currentSubject || (typeof window !== 'undefined' ? localStorage.getItem('nk-subject') || '' : '');
+    const targetSubj =
+      currentSubject ||
+      (typeof window !== 'undefined' ? localStorage.getItem('nk-subject') || '' : '');
     if (!targetSubj) {
       setSources([]);
       return;
@@ -144,7 +137,7 @@ export default function AddSourcesModal({ isOpen, onClose, subject: initialSubje
     // Derive a clean, human-readable name from filename/title
     const cleanName = sourceHint
       .replace(/\.[^/.]+$/, '') // strip file extension
-      .replace(/[-_]+/g, ' ')   // replace hyphens/underscores with space
+      .replace(/[-_]+/g, ' ') // replace hyphens/underscores with space
       .replace(/\s+/g, ' ')
       .trim();
 
@@ -182,7 +175,9 @@ export default function AddSourcesModal({ isOpen, onClose, subject: initialSubje
   };
 
   const handleDeleteSource = async (sourceId: string, sourceTitle: string) => {
-    const subj = currentSubject || (typeof window !== 'undefined' ? localStorage.getItem('nk-subject') || '' : '');
+    const subj =
+      currentSubject ||
+      (typeof window !== 'undefined' ? localStorage.getItem('nk-subject') || '' : '');
     if (!subj) return;
     const nb = getNotebook(subj);
     const updatedEntries = nb.entries.filter((e) => e.id !== sourceId && e.title !== sourceTitle);
@@ -234,7 +229,9 @@ export default function AddSourcesModal({ isOpen, onClose, subject: initialSubje
 
         await saveNewSource(
           {
-            id: data.storage?.documentId || `source-file-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+            id:
+              data.storage?.documentId ||
+              `source-file-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
             title: file.name,
             name: file.name,
             type: 'file',
@@ -247,8 +244,10 @@ export default function AddSourcesModal({ isOpen, onClose, subject: initialSubje
         );
 
         toast.success(`Added "${file.name}" (${totalChunks} chunks ready)`, { id: toastId });
-      } catch (err: any) {
-        toast.error(`Error with "${file.name}": ${err?.message || 'Processing failed'}`, { id: toastId });
+      } catch (err) {
+        toast.error(`Error with "${file.name}": ${err?.message || 'Processing failed'}`, {
+          id: toastId,
+        });
       }
     }
 
@@ -458,7 +457,10 @@ export default function AddSourcesModal({ isOpen, onClose, subject: initialSubje
           {/* Right Column: Display list or active input sub-dialog */}
           <div className="md:col-span-8 flex flex-col min-h-[260px] bg-zinc-50/60 dark:bg-zinc-950/40 rounded-2xl p-4 border border-zinc-100 dark:border-zinc-800/60">
             {activeInputMode === 'website' && (
-              <form onSubmit={handleAddWebsite} className="flex flex-col gap-3 h-full justify-between">
+              <form
+                onSubmit={handleAddWebsite}
+                className="flex flex-col gap-3 h-full justify-between"
+              >
                 <div>
                   <h3 className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 mb-1">
                     Add Website URL
@@ -484,10 +486,7 @@ export default function AddSourcesModal({ isOpen, onClose, subject: initialSubje
                   >
                     Cancel
                   </Button>
-                  <Button
-                    size="sm"
-                    type="submit"
-                  >
+                  <Button size="sm" type="submit">
                     Save URL
                   </Button>
                 </div>
@@ -495,7 +494,10 @@ export default function AddSourcesModal({ isOpen, onClose, subject: initialSubje
             )}
 
             {activeInputMode === 'drive' && (
-              <form onSubmit={handleAddDrive} className="flex flex-col gap-3 h-full justify-between">
+              <form
+                onSubmit={handleAddDrive}
+                className="flex flex-col gap-3 h-full justify-between"
+              >
                 <div>
                   <h3 className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 mb-1">
                     Add Google Drive Link
@@ -521,10 +523,7 @@ export default function AddSourcesModal({ isOpen, onClose, subject: initialSubje
                   >
                     Cancel
                   </Button>
-                  <Button
-                    size="sm"
-                    type="submit"
-                  >
+                  <Button size="sm" type="submit">
                     Add Drive Link
                   </Button>
                 </div>
@@ -532,7 +531,10 @@ export default function AddSourcesModal({ isOpen, onClose, subject: initialSubje
             )}
 
             {activeInputMode === 'text' && (
-              <form onSubmit={handleAddCopiedText} className="flex flex-col gap-3 h-full justify-between">
+              <form
+                onSubmit={handleAddCopiedText}
+                className="flex flex-col gap-3 h-full justify-between"
+              >
                 <div className="flex-1 flex flex-col gap-2">
                   <h3 className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
                     Paste Study Text
@@ -562,10 +564,7 @@ export default function AddSourcesModal({ isOpen, onClose, subject: initialSubje
                   >
                     Cancel
                   </Button>
-                  <Button
-                    size="sm"
-                    type="submit"
-                  >
+                  <Button size="sm" type="submit">
                     Add Text Source
                   </Button>
                 </div>
@@ -601,9 +600,15 @@ export default function AddSourcesModal({ isOpen, onClose, subject: initialSubje
                           <div className="flex items-center gap-3 min-w-0 pr-2">
                             <div className="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center shrink-0">
                               {src.type === 'drive' && <DriveIcon className="w-4 h-4" />}
-                              {src.type === 'website' && <Globe size={16} className="text-blue-500" />}
-                              {src.type === 'file' && <FileText size={16} className="text-emerald-500" />}
-                              {src.type === 'text' && <Clipboard size={16} className="text-amber-500" />}
+                              {src.type === 'website' && (
+                                <Globe size={16} className="text-blue-500" />
+                              )}
+                              {src.type === 'file' && (
+                                <FileText size={16} className="text-emerald-500" />
+                              )}
+                              {src.type === 'text' && (
+                                <Clipboard size={16} className="text-amber-500" />
+                              )}
                             </div>
                             <div className="min-w-0">
                               <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 truncate">
@@ -611,7 +616,9 @@ export default function AddSourcesModal({ isOpen, onClose, subject: initialSubje
                               </p>
                               <p className="text-[10px] text-zinc-400 flex items-center gap-2">
                                 <span>{src.type.toUpperCase()}</span>
-                                {formatFileSize(src.size) && <span>• {formatFileSize(src.size)}</span>}
+                                {formatFileSize(src.size) && (
+                                  <span>• {formatFileSize(src.size)}</span>
+                                )}
                                 <span>• {src.timestamp}</span>
                               </p>
                             </div>

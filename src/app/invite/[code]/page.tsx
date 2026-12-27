@@ -1,15 +1,24 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { Sparkles, ArrowRight, Gift, Zap, BookOpen, Trophy, CheckCircle2, ShieldCheck } from 'lucide-react';
+import {
+  Sparkles,
+  ArrowRight,
+  Gift,
+  Zap,
+  BookOpen,
+  Trophy,
+  CheckCircle2,
+  ShieldCheck,
+} from 'lucide-react';
 import { applyTheme } from '@/lib/theme';
 
 export default function InvitePage() {
   const params = useParams();
   const router = useRouter();
-  const code = (params?.code as string || '').toUpperCase();
+  const code = ((params?.code as string) || '').toUpperCase();
   const [copied, setCopied] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -22,7 +31,7 @@ export default function InvitePage() {
     applyTheme(savedTheme);
 
     fetch('/api/runtime-config', { cache: 'no-store' })
-      .then((response) => response.ok ? response.json() : null)
+      .then((response) => (response.ok ? response.json() : null))
       .then((config) => {
         const enabled = config?.flags?.referralProgram !== false;
         setReferralEnabled(enabled);
@@ -60,7 +69,7 @@ export default function InvitePage() {
       style={{
         background: bg,
         color: fg,
-        fontFamily: "'Inter', sans-serif",
+        fontFamily: 'var(--font-inter), sans-serif',
       }}
     >
       {/* Background ambient lighting */}
@@ -105,7 +114,13 @@ export default function InvitePage() {
                 border: `1px solid ${cardBorder}`,
               }}
             >
-              <Image src="/asset/images/e.svg" alt="e-Mate AI logo" width={44} height={44} priority />
+              <Image
+                src="/asset/images/e.svg"
+                alt="e-Mate AI logo"
+                width={44}
+                height={44}
+                priority
+              />
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight" style={{ color: fg }}>
@@ -138,7 +153,10 @@ export default function InvitePage() {
                 border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}`,
               }}
             >
-              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: accentBright }}>
+              <span
+                className="text-[10px] font-bold uppercase tracking-wider"
+                style={{ color: accentBright }}
+              >
                 Your Referral Code
               </span>
               <div
@@ -164,21 +182,23 @@ export default function InvitePage() {
           )}
 
           {/* Features */}
-          {referralEnabled && <div className="w-full space-y-2 text-left">
-            {features.map(({ icon: Icon, text }) => (
-              <div
-                key={text}
-                className="flex items-center gap-3 p-2.5 rounded-xl text-xs font-medium"
-                style={{
-                  background: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
-                  color: fg,
-                }}
-              >
-                <Icon size={15} style={{ color: accentBright }} className="shrink-0" />
-                <span>{text}</span>
-              </div>
-            ))}
-          </div>}
+          {referralEnabled && (
+            <div className="w-full space-y-2 text-left">
+              {features.map(({ icon: Icon, text }) => (
+                <div
+                  key={text}
+                  className="flex items-center gap-3 p-2.5 rounded-xl text-xs font-medium"
+                  style={{
+                    background: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
+                    color: fg,
+                  }}
+                >
+                  <Icon size={15} style={{ color: accentBright }} className="shrink-0" />
+                  <span>{text}</span>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Primary Action Button */}
           <button

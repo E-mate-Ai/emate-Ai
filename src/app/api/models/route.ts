@@ -13,7 +13,10 @@ export async function GET() {
   try {
     const res = await fetch('https://openrouter.ai/api/v1/models', {
       headers: {
-        'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://emate.live',
+        'HTTP-Referer':
+          process.env.NEXT_PUBLIC_SITE_URL ||
+          process.env.NEXT_PUBLIC_APP_URL ||
+          'https://emate.live',
         'X-Title': 'e-Mate AI',
       },
       next: { revalidate: 1800 },
@@ -24,13 +27,13 @@ export async function GET() {
     if (res.ok) {
       const data = await res.json();
       liveFreeModels = (data.data || [])
-        .filter((model: any) => {
+        .filter((model) => {
           const pricing = model.pricing || {};
           const isZeroCost = pricing.prompt === '0' && pricing.completion === '0';
           const isFreeSlug = typeof model.id === 'string' && model.id.endsWith(':free');
           return isZeroCost || isFreeSlug;
         })
-        .map((m: any) => ({
+        .map((m) => ({
           id: m.id,
           name: m.name || m.id,
           tag: 'Free',
@@ -38,7 +41,10 @@ export async function GET() {
     }
 
     // Merge static known free models with live free models (removing duplicates)
-    const modelMap = new Map<string, { id: string; name: string; tag?: string; isFlagship?: boolean }>();
+    const modelMap = new Map<
+      string,
+      { id: string; name: string; tag?: string; isFlagship?: boolean }
+    >();
 
     // 1. Ensure e-Mate is always the primary flagship model
     modelMap.set('emate', {
@@ -63,7 +69,11 @@ export async function GET() {
     // 3. Add any additional live free models discovered from OpenRouter
     for (const m of liveFreeModels) {
       const isExperimental = /(?:^|[-/])[^/]*exp(?:erimental)?(?:[-/:]|$)/i.test(m.id);
-      if (!modelMap.has(m.id) && (allowedSet.size === 0 || allowedSet.has(m.id)) && (experimentalEnabled || !isExperimental)) {
+      if (
+        !modelMap.has(m.id) &&
+        (allowedSet.size === 0 || allowedSet.has(m.id)) &&
+        (experimentalEnabled || !isExperimental)
+      ) {
         modelMap.set(m.id, m);
       }
     }
@@ -74,7 +84,11 @@ export async function GET() {
     );
   } catch {
     // Robust fallback to ALL_FREE_MODELS
-    const fallbackList = ALL_FREE_MODELS.filter((m) => (allowedSet.size === 0 || allowedSet.has(m.id)) && (experimentalEnabled || !m.badge.toLowerCase().includes('experimental'))).map((m) => ({
+    const fallbackList = ALL_FREE_MODELS.filter(
+      (m) =>
+        (allowedSet.size === 0 || allowedSet.has(m.id)) &&
+        (experimentalEnabled || !m.badge.toLowerCase().includes('experimental'))
+    ).map((m) => ({
       id: m.id,
       name: m.name,
       tag: m.badge,

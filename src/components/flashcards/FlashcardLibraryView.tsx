@@ -1,19 +1,9 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import type { FlashcardDeck } from '@/lib/flashcards/types';
 import { getDeckProgress, deleteLocalDeck } from '@/lib/flashcards/storage';
-import {
-  Search,
-  BookOpen,
-  Play,
-  Sparkles,
-  Layers,
-  CheckCircle2,
-  AlertCircle,
-  Plus,
-  ArrowRight,
-} from 'lucide-react';
+import { Search, BookOpen, Play, Plus } from 'lucide-react';
 import DeleteButton from '@/components/ui/DeleteButton';
 
 interface FlashcardLibraryViewProps {
@@ -46,8 +36,7 @@ export default function FlashcardLibraryView({
         deck.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
         deck.topic.toLowerCase().includes(searchTerm.toLowerCase()) ||
         deck.subject.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchSubject =
-        selectedSubject === 'all' || deck.subject === selectedSubject;
+      const matchSubject = selectedSubject === 'all' || deck.subject === selectedSubject;
       return matchSearch && matchSubject;
     });
   }, [decks, searchTerm, selectedSubject]);
@@ -79,10 +68,7 @@ export default function FlashcardLibraryView({
         <div className="flex items-center gap-2">
           {/* Search Box */}
           <div className="relative w-full sm:w-64">
-            <Search
-              size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
-            />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
             <input
               type="text"
               value={searchTerm}

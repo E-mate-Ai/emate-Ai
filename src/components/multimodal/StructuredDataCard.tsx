@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Copy, Check, Download, Table as TableIcon, Database } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -15,15 +15,10 @@ export default function StructuredDataCard({
   format,
   data,
   schemaTitle = 'Structured Output',
-  theme = 'dark',
 }: StructuredDataCardProps) {
   const [copied, setCopied] = useState(false);
-  const isDark = theme === 'dark';
 
-  const stringified =
-    typeof data === 'string'
-      ? data
-      : JSON.stringify(data, null, 2);
+  const stringified = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(stringified);

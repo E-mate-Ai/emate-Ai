@@ -129,10 +129,10 @@ export default function PdfUploader({ onExtracted, onError, className }: PdfUplo
     state === 'dragging'
       ? 'border-blue-500 bg-blue-50/80 dark:bg-blue-950/40'
       : state === 'success'
-      ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30'
-      : state === 'error'
-      ? 'border-red-400 bg-red-50/50 dark:bg-red-950/30'
-      : 'border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-400 hover:bg-blue-50/30 dark:hover:bg-blue-950/20';
+        ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30'
+        : state === 'error'
+          ? 'border-red-400 bg-red-50/50 dark:bg-red-950/30'
+          : 'border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-400 hover:bg-blue-50/30 dark:hover:bg-blue-950/20';
 
   return (
     <div className={className}>
@@ -173,9 +173,13 @@ export default function PdfUploader({ onExtracted, onError, className }: PdfUplo
             <div className="text-center">
               <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
                 Drop your study PDF here, or{' '}
-                <span className="text-blue-600 dark:text-blue-400 underline underline-offset-2">browse</span>
+                <span className="text-blue-600 dark:text-blue-400 underline underline-offset-2">
+                  browse
+                </span>
               </p>
-              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">PDF only · up to 10 MB</p>
+              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                PDF only · up to 10 MB
+              </p>
             </div>
           </>
         )}
@@ -186,7 +190,9 @@ export default function PdfUploader({ onExtracted, onError, className }: PdfUplo
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-400 border border-blue-300">
               <Upload className="h-6 w-6 animate-bounce" />
             </div>
-            <p className="text-sm font-semibold text-blue-700 dark:text-blue-300">Release to upload</p>
+            <p className="text-sm font-semibold text-blue-700 dark:text-blue-300">
+              Release to upload
+            </p>
           </>
         )}
 
@@ -197,7 +203,9 @@ export default function PdfUploader({ onExtracted, onError, className }: PdfUplo
               <Loader2 className="h-6 w-6 animate-spin" />
             </div>
             <div className="text-center">
-              <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">{selectedFile?.name}</p>
+              <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
+                {selectedFile?.name}
+              </p>
               <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                 {selectedFile ? formatBytes(selectedFile.size) : ''} · Extracting text…
               </p>
@@ -214,7 +222,9 @@ export default function PdfUploader({ onExtracted, onError, className }: PdfUplo
             <div className="text-center">
               <div className="flex items-center gap-1.5">
                 <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">{selectedFile?.name}</p>
+                <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
+                  {selectedFile?.name}
+                </p>
               </div>
               <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                 {selectedFile ? formatBytes(selectedFile.size) : ''}
@@ -247,9 +257,7 @@ export default function PdfUploader({ onExtracted, onError, className }: PdfUplo
             </div>
             <div className="text-center">
               <p className="text-sm font-semibold text-red-600">Upload failed</p>
-              {errorMessage && (
-                <p className="mt-0.5 text-xs text-red-500">{errorMessage}</p>
-              )}
+              {errorMessage && <p className="mt-0.5 text-xs text-red-500">{errorMessage}</p>}
               <p className="mt-1 text-xs text-gray-500 underline underline-offset-2">
                 Click to try again
               </p>

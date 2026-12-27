@@ -13,7 +13,7 @@ export type ContactFormState = {
  */
 export async function submitContactForm(
   prevState: ContactFormState,
-  formData: FormData,
+  formData: FormData
 ): Promise<ContactFormState> {
   const name = (formData.get('name') as string)?.trim();
   const email = (formData.get('email') as string)?.trim().toLowerCase();
@@ -23,7 +23,8 @@ export async function submitContactForm(
   // Validation
   const errors: Record<string, string> = {};
   if (!name || name.length < 2) errors.name = 'Name must be at least 2 characters.';
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Please enter a valid email address.';
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    errors.email = 'Please enter a valid email address.';
   if (!subject || subject.length < 4) errors.subject = 'Please enter a subject.';
   if (!message || message.length < 20) errors.message = 'Message must be at least 20 characters.';
 
@@ -35,7 +36,10 @@ export async function submitContactForm(
   const honeypot = formData.get('_hp') as string;
   if (honeypot) {
     // Silently succeed to not reveal bot detection
-    return { success: true, message: 'Message sent successfully! We\'ll get back to you within 24 hours.' };
+    return {
+      success: true,
+      message: "Message sent successfully! We'll get back to you within 24 hours.",
+    };
   }
 
   try {
@@ -45,7 +49,7 @@ export async function submitContactForm(
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${resendKey}`,
+          Authorization: `Bearer ${resendKey}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -79,14 +83,16 @@ export async function submitContactForm(
 
     // Option 2: No email API configured — log and acknowledge
     console.info('[ContactForm] Submission received (no email API configured):', {
-      name, email, subject, message: message.slice(0, 100),
+      name,
+      email,
+      subject,
+      message: message.slice(0, 100),
     });
 
     return {
       success: true,
-      message: "Message received! We'll get back to you at " + email + " within 24 hours.",
+      message: "Message received! We'll get back to you at " + email + ' within 24 hours.',
     };
-
   } catch (error) {
     console.error('[ContactForm] Error:', error);
     return {

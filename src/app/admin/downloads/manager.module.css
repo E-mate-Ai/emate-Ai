@@ -1,0 +1,233 @@
+.root {
+  --bg: #fff;
+  --text: #0f172a;
+  --muted: #526179;
+  --line: #e2e8f0;
+  --soft: #f6f8fc;
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+:global(.dark) .root {
+  --bg: #141b2b;
+  --text: #eef2ff;
+  --muted: #b3c0d4;
+  --line: #334155;
+  --soft: #1e293b;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+}
+.panel {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 5px #0f172a06;
+  border-radius: 18px;
+  padding: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.panel h2,
+.panel h3 {
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.panel h2 {
+  font-size: 17px;
+  letter-spacing: -0.03em;
+}
+.panel h3,
+.panel .grid {
+  margin: 20px 0 8px;
+}
+.metric {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.panel small {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: normal;
+  font-weight: 400;
+}
+.actions,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.actions {
+  margin: 12px 0;
+}
+.row {
+  justify-content: space-between;
+  padding: 4px 0;
+}
+.actions button,
+.line,
+.editor input:not([type='file']),
+.editor textarea {
+  font: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 10px;
+  color: var(--text);
+}
+.actions button,
+.line {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 550;
+  min-height: 36px;
+  font-size: 12px;
+}
+.actions button:hover,
+.line:hover {
+  border-color: #64748b;
+}
+.actions .primary {
+  background: #254cc8;
+  color: white;
+  border-color: transparent;
+}
+.actions .primary:hover {
+  background: #163aa8;
+}
+.actions .danger,
+.danger {
+  color: #e24852;
+}
+.actions button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.line {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  margin: 7px 0;
+  background: var(--soft);
+}
+.line span {
+  min-width: 0;
+}
+.line code {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.line svg {
+  flex-shrink: 0;
+}
+.detail,
+.panel details {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.panel summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.detail p {
+  margin: 7px 0;
+}
+.row [data-status] {
+  border-radius: 40px;
+  padding: 3px 9px;
+  background: #fef3c7;
+  color: #92400e;
+  text-transform: capitalize;
+  font-size: 11px;
+  font-weight: 600;
+}
+.row [data-status='published'] {
+  background: #d1fae5;
+  color: #065f46;
+}
+.row [data-status='failed'] {
+  background: #ffe4e6;
+  color: #9f1239;
+}
+.editor {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.editor label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.editor textarea,
+.editor input {
+  width: 100%;
+  min-width: 0;
+}
+.drop {
+  padding: 20px;
+  cursor: pointer;
+  justify-items: center;
+  border-radius: 12px;
+  background: var(--soft);
+  border: 1px dashed #8094c0;
+  text-align: center;
+}
+.drop:focus-within,
+.drop:hover {
+  outline: 2px solid #5276e6;
+}
+.track {
+  height: 6px;
+  background: var(--soft);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.track div {
+  background: #416be0;
+  height: 100%;
+  transition: width 0.2s;
+}
+.chart {
+  height: 112px;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.chart div {
+  background: #5477e8;
+  flex: 1;
+  border-radius: 4px 4px 0 0;
+}
+.chart div:hover {
+  background: #2448b4;
+}
+.panel pre {
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--soft);
+  margin: 8px 0;
+}

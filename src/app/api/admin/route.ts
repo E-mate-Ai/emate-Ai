@@ -2,7 +2,12 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createClient as createServerSupabase } from '@/lib/supabase/server';
 import { ALL_FREE_MODELS } from '@/lib/modelConfig';
-import { getAdminSettings, saveFeatureFlag, saveModelConfig, type FeatureFlagId } from '@/lib/adminSettings';
+import {
+  getAdminSettings,
+  saveFeatureFlag,
+  saveModelConfig,
+  type FeatureFlagId,
+} from '@/lib/adminSettings';
 
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '')
   .split(',')
@@ -16,8 +21,7 @@ function getSupabaseClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const anonKey =
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   const key = serviceKey || anonKey;
   if (!url || !key) return null;
@@ -43,14 +47,16 @@ async function authorizeAdmin(request: Request) {
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey =
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseKey) return null;
 
   try {
     const supabase = await createServerSupabase();
-    const { data: { user }, error } = await supabase.auth.getUser();
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
     if (error || !user?.email) return null;
 
     if (!ADMIN_EMAILS.includes(user.email.toLowerCase())) return null;
@@ -73,7 +79,7 @@ async function getCount(db: ReturnType<typeof getSupabaseClient>, table: string)
 }
 
 /** Safely query rows from a table. */
-async function queryRows<T = any>(
+async function queryRows<T = Record<string, string>>(
   db: ReturnType<typeof getSupabaseClient>,
   table: string,
   select: string,
@@ -86,7 +92,7 @@ async function queryRows<T = any>(
     if (options?.orderBy) q = q.order(options.orderBy, { ascending: false });
     if (options?.limit) q = q.limit(options.limit);
     const { data, error } = await q;
-    return (error ? [] : data ?? []) as T[];
+    return (error ? [] : (data ?? [])) as T[];
   } catch {
     return [];
   }
@@ -107,9 +113,7 @@ type MergedAdminUser = {
  * Loads real registered users by merging Supabase Auth (auth.users via service role)
  * with public.profiles. Falls back to public.profiles if service role isn't configured.
  */
-async function loadAllRegisteredUsers(
-  db: ReturnType<typeof getSupabaseClient>
-): Promise<{
+async function loadAllRegisteredUsers(db: ReturnType<typeof getSupabaseClient>): Promise<{
   users: MergedAdminUser[];
   totalUsers: number;
   activeUsers: number;
@@ -130,7 +134,10 @@ async function loadAllRegisteredUsers(
   const thirtyDaysAgoMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
 
   // 1. Load public.profiles (may be empty if RLS blocks anon key or trigger missed old rows)
-  const profileMap = new Map<string, any>();
+  const profileMap = new Map<
+    string,
+    Pick<MergedAdminUser, 'id' | 'email' | 'full_name' | 'avatar_url' | 'created_at' | 'updated_at'>
+  >();
   let profileError: string | null = null;
   try {
     const { data, error } = await db
@@ -146,13 +153,13 @@ async function loadAllRegisteredUsers(
         if (row?.id) profileMap.set(row.id, row);
       }
     }
-  } catch (err: any) {
+  } catch (err) {
     profileError = err?.message || 'profiles query failed';
   }
 
   // 2. If service role is present, pull authoritative user list from Supabase Auth
   if (hasServiceRole) {
-    const authUsers: any[] = [];
+    const authUsers: import('@supabase/supabase-js').User[] = [];
     let authError: string | null = null;
     try {
       const perPage = 200;
@@ -167,7 +174,7 @@ async function loadAllRegisteredUsers(
         authUsers.push(...batch);
         if (batch.length < perPage) break;
       }
-    } catch (err: any) {
+    } catch (err) {
       authError = err?.message || 'auth.admin.listUsers exception';
     }
 
@@ -266,7 +273,10 @@ async function loadAllRegisteredUsers(
 }
 
 /** Ping a URL, return latency in ms and whether it succeeded. */
-async function pingUrl(url: string, opts?: { headers?: Record<string, string>; timeoutMs?: number }): Promise<{ ok: boolean; latencyMs: number; status: number }> {
+async function pingUrl(
+  url: string,
+  opts?: { headers?: Record<string, string>; timeoutMs?: number }
+): Promise<{ ok: boolean; latencyMs: number; status: number }> {
   const start = Date.now();
   try {
     const controller = new AbortController();
@@ -334,46 +344,44 @@ export async function GET(request: Request) {
     // ── Activity ─────────────────────────────────────────────────────────────────
     if (action === 'activity') {
       const [sessions, notebooks] = await Promise.all([
-        queryRows(
-          admin.db,
-          'chat_sessions',
-          'id, user_id, title, subject, timestamp, updated_at',
-          { orderBy: 'updated_at', limit: 15 }
-        ),
-        queryRows(
-          admin.db,
-          'user_notebooks',
-          'id, user_id, subject, updated_at',
-          { orderBy: 'updated_at', limit: 10 }
-        ),
+        queryRows(admin.db, 'chat_sessions', 'id, user_id, title, subject, timestamp, updated_at', {
+          orderBy: 'updated_at',
+          limit: 15,
+        }),
+        queryRows(admin.db, 'user_notebooks', 'id, user_id, subject, updated_at', {
+          orderBy: 'updated_at',
+          limit: 10,
+        }),
       ]);
 
       // Also get recent profiles for join
       const profileMap: Record<string, string> = {};
       if (admin.db && sessions.length > 0) {
-        const userIds = [...new Set(sessions.map((s: any) => s.user_id).filter(Boolean))];
+        const userIds = [...new Set(sessions.map((s) => s.user_id).filter(Boolean))];
         if (userIds.length > 0) {
           try {
             const { data: profileRows } = await admin.db
               .from('profiles')
               .select('id, email, full_name')
               .in('id', userIds.slice(0, 20));
-            (profileRows ?? []).forEach((p: any) => {
+            (profileRows ?? []).forEach((p) => {
               profileMap[p.id] = p.email || p.full_name || p.id.slice(0, 8);
             });
-          } catch {}
+          } catch {
+            /* Optional operation, continue on failure. */
+          }
         }
       }
 
       const activity = [
-        ...sessions.map((s: any) => ({
+        ...sessions.map((s) => ({
           id: s.id,
           type: 'chat',
           user: profileMap[s.user_id] || s.user_id?.slice(0, 8) || 'unknown',
           description: s.title ? `Chat: ${s.title}` : `Chat session (${s.subject || 'General'})`,
           time: s.updated_at || new Date(s.timestamp).toISOString() || new Date().toISOString(),
         })),
-        ...notebooks.map((n: any) => ({
+        ...notebooks.map((n) => ({
           id: n.id,
           type: 'notebook',
           user: n.user_id?.slice(0, 8) || 'unknown',
@@ -429,7 +437,8 @@ export async function GET(request: Request) {
 
     // ── Health ───────────────────────────────────────────────────────────────────
     if (action === 'health') {
-      const openrouterKey = process.env.OPENROUTER_API_KEY || process.env.OPENROUTER_SERVER_FREE_KEY;
+      const openrouterKey =
+        process.env.OPENROUTER_API_KEY || process.env.OPENROUTER_SERVER_FREE_KEY;
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 
       const [orPing, sbPing] = await Promise.all([
@@ -456,11 +465,7 @@ export async function GET(request: Request) {
         {
           id: 'openrouter',
           name: 'OpenRouter API',
-          status: openrouterKey
-            ? orPing.ok
-              ? 'healthy'
-              : 'warning'
-            : 'critical',
+          status: openrouterKey ? (orPing.ok ? 'healthy' : 'warning') : 'critical',
           detail: openrouterKey
             ? orPing.ok
               ? `Connected • ${orPing.latencyMs}ms response`
@@ -538,7 +543,9 @@ export async function GET(request: Request) {
             .select('*', { count: 'exact', head: true })
             .gte('updated_at', sevenDaysAgo);
           weeklyActive = Number(count ?? 0);
-        } catch {}
+        } catch {
+          /* Optional operation, continue on failure. */
+        }
       }
 
       return NextResponse.json({
@@ -552,11 +559,8 @@ export async function GET(request: Request) {
       });
     }
 
-    return NextResponse.json(
-      { ok: false, error: 'Unknown action.' },
-      { status: 400 }
-    );
-  } catch (error: any) {
+    return NextResponse.json({ ok: false, error: 'Unknown action.' }, { status: 400 });
+  } catch (error) {
     return NextResponse.json(
       { ok: false, error: error?.message || 'Admin API failure' },
       { status: 500 }
@@ -586,11 +590,22 @@ export async function POST(request: Request) {
 
     if (action === 'toggle-flag') {
       const flagId = body?.flagId;
-      if (!['maintenanceMode', 'referralProgram', 'openrouterModelSelector', 'newStudyMode', 'experimentalAI'].includes(flagId)) {
+      if (
+        ![
+          'maintenanceMode',
+          'referralProgram',
+          'openrouterModelSelector',
+          'newStudyMode',
+          'experimentalAI',
+        ].includes(flagId)
+      ) {
         return NextResponse.json({ ok: false, error: 'Unknown flag id.' }, { status: 400 });
       }
       if (typeof body?.enabled !== 'boolean') {
-        return NextResponse.json({ ok: false, error: 'enabled must be a boolean.' }, { status: 400 });
+        return NextResponse.json(
+          { ok: false, error: 'enabled must be a boolean.' },
+          { status: 400 }
+        );
       }
       const flag = await saveFeatureFlag(flagId as FeatureFlagId, body.enabled);
       return NextResponse.json({ ok: true, flag });
@@ -603,13 +618,29 @@ export async function POST(request: Request) {
       }
       const allowedKeys = ['activeEngineForEmate', 'enabledModelIds'];
       if (Object.keys(patch).some((key) => !allowedKeys.includes(key))) {
-        return NextResponse.json({ ok: false, error: 'Unsupported model configuration field.' }, { status: 400 });
+        return NextResponse.json(
+          { ok: false, error: 'Unsupported model configuration field.' },
+          { status: 400 }
+        );
       }
-      if (patch.activeEngineForEmate !== undefined && !ALL_FREE_MODELS.some((model) => model.id === patch.activeEngineForEmate)) {
+      if (
+        patch.activeEngineForEmate !== undefined &&
+        !ALL_FREE_MODELS.some((model) => model.id === patch.activeEngineForEmate)
+      ) {
         return NextResponse.json({ ok: false, error: 'Unknown active model.' }, { status: 400 });
       }
-      if (patch.enabledModelIds !== undefined && (!Array.isArray(patch.enabledModelIds) || patch.enabledModelIds.some((id: unknown) => typeof id !== 'string' || !ALL_FREE_MODELS.some((model) => model.id === id)))) {
-        return NextResponse.json({ ok: false, error: 'enabledModelIds contains an unknown model.' }, { status: 400 });
+      if (
+        patch.enabledModelIds !== undefined &&
+        (!Array.isArray(patch.enabledModelIds) ||
+          patch.enabledModelIds.some(
+            (id: unknown) =>
+              typeof id !== 'string' || !ALL_FREE_MODELS.some((model) => model.id === id)
+          ))
+      ) {
+        return NextResponse.json(
+          { ok: false, error: 'enabledModelIds contains an unknown model.' },
+          { status: 400 }
+        );
       }
       const updated = await saveModelConfig(patch);
       return NextResponse.json({ ok: true, config: updated });
@@ -627,11 +658,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, config: updated });
     }
 
-    return NextResponse.json(
-      { ok: false, error: 'Unknown POST action.' },
-      { status: 400 }
-    );
-  } catch (error: any) {
+    return NextResponse.json({ ok: false, error: 'Unknown POST action.' }, { status: 400 });
+  } catch (error) {
     return NextResponse.json(
       { ok: false, error: error?.message || 'Invalid request payload' },
       { status: 500 }

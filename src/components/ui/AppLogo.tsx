@@ -1,6 +1,7 @@
 'use client';
+import NextImage from 'next/image';
 
-import React, { memo, useMemo } from 'react';
+import { memo, useMemo } from 'react';
 
 interface AppLogoProps {
   src?: string; // Image source (optional)
@@ -12,7 +13,6 @@ interface AppLogoProps {
 
 const AppLogo = memo(function AppLogo({
   src = '/asset/images/e.svg',
-  iconName,
   size = 36,
   className = '',
   onClick,
@@ -26,7 +26,8 @@ const AppLogo = memo(function AppLogo({
 
   return (
     <div className={containerClassName} onClick={onClick}>
-      <img
+      <NextImage
+        unoptimized
         src={src || '/asset/images/e.svg'}
         alt="e-Mate AI Logo"
         width={size}
