@@ -133,9 +133,12 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
     setAgentSkillStatus('');
     // Support legacy call-site: handleSend(prompt, true) where second arg is the flag
     const isSystemAction = _systemAction === true || attachmentOverride === true;
-    const actualAttachments = Array.isArray(attachmentOverride) ? attachmentOverride : undefined;
+    // The composer passes fresh files before React flushes attachment state.
+    const sendAttachments = Array.isArray(attachmentOverride) ? attachmentOverride : attachedFiles;
+    const hasAttachments = sendAttachments.length > 0;
     const content = (text ?? inputValue).trim();
-    if (!content || isStreaming || quizLoading || sendInFlightRef.current) return;
+    if ((!content && !hasAttachments) || isStreaming || quizLoading || sendInFlightRef.current)
+      return;
     // React state updates are asynchronous. This ref closes the short window in
     // which Enter and a click (or two rapid clicks) can submit the same turn.
     sendInFlightRef.current = true;
@@ -155,7 +158,6 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
     const agentRun = !isSystemAction && Boolean(planRequest(content));
     if (!agentRun && !/^\/web\s/i.test(content)) {
       const lowerContent = content.trim().toLowerCase();
-      const hasAttachments = Boolean((actualAttachments ?? attachedFiles).length > 0);
       const explicitPresentation =
         /\b(?:create|creat|make|mak|generate|genarte|genrate|generat|generte|build|buld|prepare|design|give\s+me|write|writ)\b.*\b(?:presentation|ppt|pptx|powerpoint|slide\s+deck|slides?)\b/i.test(
           lowerContent
@@ -484,7 +486,7 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
         const userMsg2: ChatMessage = {
           id: createMessageId(),
           role: 'user' as const,
-          content,
+          content: content || sendAttachments[0]?.name || 'Attachment',
           mode,
           timestamp: new Date().toISOString(),
           subject: selectedContext.subject,
@@ -507,7 +509,6 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
       }
     };
 
-    const sendAttachments = actualAttachments ?? attachedFiles;
     const attachmentPreviewData: NonNullable<ChatMessage['attachments']> =
       sendAttachments.length > 0
         ? sendAttachments.map((file): NonNullable<ChatMessage['attachments']>[number] => {
@@ -550,8 +551,9 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
         ? (JSON.parse(localStorage.getItem('nk-chat-history') || '[]') as ChatHistoryItem[])
         : [];
     const existingItem = existingHistory.find((item) => item.id === targetChatId);
+    const titleText = content || sendAttachments[0]?.name || 'Attachment';
     const sessionTitle =
-      existingItem?.title || (content.length > 60 ? content.slice(0, 57) + '…' : content);
+      existingItem?.title || (titleText.length > 60 ? titleText.slice(0, 57) + '…' : titleText);
 
     saveChatSession({
       id: targetChatId,
@@ -580,16 +582,17 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
 
     const assistantMsgId = createMessageId();
 
+    let persistedUserMsg: ChatMessage = userMsg;
     let accumulatedText = '';
     try {
       const notebookContext = isStudyMode ? buildNotebookContext(selectedContext.subject) : '';
-      // actualAttachments lets the PromptInput pass fresh attachments that haven't
-      // flushed to React state yet when handleSend is called synchronously.
-      const finalPayloadMessages = [...newMessages];
+      // Keep preview data in the transcript. Send the original bytes only once.
+      const finalPayloadMessages = newMessages.map(
+        ({ attachments: _preview, ...message }) => message
+      );
       const base64Attachments =
         sendAttachments.length > 0 ? await convertFilesToBase64(sendAttachments) : [];
       if (base64Attachments.length > 0) {
-        const lastMsg = finalPayloadMessages[finalPayloadMessages.length - 1];
         const preview = await Promise.all(
           attachmentPreviewData.map(async (file) => {
             const matched = base64Attachments.find((att) => att.fileName === file.fileName);
@@ -635,22 +638,15 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
             };
           })
         );
-        Object.assign(lastMsg, { attachments: preview });
+        persistedUserMsg = { ...userMsg, attachments: preview };
         const updatedWithPreviews = newMessages.map((m) =>
-          m.id === userMsg.id ? { ...m, attachments: preview } : m
+          m.id === userMsg.id ? persistedUserMsg : m
         );
         // Update React state and persist compact image thumbnails immediately
         setMessages((prev) =>
-          prev.map((m) => (m.id === userMsg.id ? { ...m, attachments: preview } : m))
+          prev.map((m) => (m.id === userMsg.id ? persistedUserMsg : m))
         );
         saveChatTranscript(targetChatId, updatedWithPreviews);
-      }
-
-      // If we have attachments, modify the last user message to include them
-      if (base64Attachments.length > 0) {
-        const lastMsg = finalPayloadMessages[finalPayloadMessages.length - 1];
-        // Store original string for UI, but payload will have array format
-        Object.assign(lastMsg, { _attachments: base64Attachments });
       }
 
       // Read the BYOK key to send as Authorization header fallback
@@ -900,7 +896,7 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
       // Persist the completed transcript
       saveChatTranscript(targetChatId, [
         ...messages,
-        userMsg,
+        persistedUserMsg,
         {
           id: assistantMsgId,
           role: 'assistant',
@@ -915,9 +911,10 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
       ]);
 
       if (selectedContext.subject && accumulatedText) {
+        const questionLabel = content || sendAttachments[0]?.name || 'Image attachment';
         appendToNotebook(
           selectedContext.subject,
-          `Q: ${content.slice(0, 200)}${content.length > 200 ? '...' : ''}\nA: ${accumulatedText.slice(0, 300)}${accumulatedText.length > 300 ? '...' : ''}`,
+          `Q: ${questionLabel.slice(0, 200)}${questionLabel.length > 200 ? '...' : ''}\nA: ${accumulatedText.slice(0, 300)}${accumulatedText.length > 300 ? '...' : ''}`,
           'ai'
         );
       }
@@ -1014,7 +1011,8 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
         ];
       });
       saveChatTranscript(targetChatId, [
-        ...newMessages,
+        ...messages,
+        persistedUserMsg,
         {
           id: assistantMsgId,
           role: 'assistant',
