@@ -1,8 +1,6 @@
 'use client';
 import { renderMarkdown } from './chatMarkdown';
 
-import NextImage from 'next/image';
-
 import { useState, useEffect, useRef, useMemo, memo } from 'react';
 import StudyFileButton from '@/components/StudyFileButton';
 import {
@@ -466,6 +464,7 @@ function ChatMessageBubble({
                     className="relative group overflow-hidden rounded-xl border border-zinc-200/80 shadow-sm cursor-zoom-in"
                     title={attachment.fileName || 'View image'}
                   >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={imageSrc}
                       alt={attachment.fileName || 'Attached image'}
