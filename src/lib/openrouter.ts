@@ -6,6 +6,7 @@
 
 import {
   ALL_FREE_MODELS,
+  getModelLogoUrl,
   FREE_CASCADE_SLUGS,
   getFreeModelCascade,
   resolveModelId,
@@ -14,6 +15,7 @@ import {
 export const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 
 export interface ModelOption {
+  logoUrl?: string;
   label: string;
   id: string;
   /** Active, non-deprecated slug to retry if `id` is rejected (e.g. 404). */
@@ -50,7 +52,7 @@ export const OPENROUTER_MODELS: ModelOption[] = [
   },
   { label: 'Claude 3.5 Sonnet', id: 'anthropic/claude-3.5-sonnet', fallbackId: 'openrouter/free' },
   { label: 'GPT-4o Mini', id: 'openai/gpt-4o-mini', fallbackId: 'openrouter/free' },
-];
+].map((model) => ({ ...model, logoUrl: getModelLogoUrl(model.id) }));
 
 export type OpenRouterModelId = (typeof OPENROUTER_MODELS)[number]['id'];
 

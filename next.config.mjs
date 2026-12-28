@@ -10,7 +10,7 @@ const nextConfig = {
     // Fix workspace root resolution to avoid scanning parent user directory
     outputFileTracingRoot: path.resolve(__dirname),
     
-    serverExternalPackages: ['pdf-parse', 'pdfjs-dist', 'mammoth', '@napi-rs/canvas', 'docx', 'pptxgenjs'],
+    serverExternalPackages: ['tesseract.js', 'pdf-parse', 'pdfjs-dist', 'mammoth', '@napi-rs/canvas', 'docx', 'pptxgenjs'],
     
     // Explicitly trace pdfjs worker into Vercel/Next serverless function bundles
     outputFileTracingIncludes: {
@@ -21,6 +21,9 @@ const nextConfig = {
             './node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
         ],
         '/api/**/*': [
+            './node_modules/tesseract.js/src/**/*',
+            './node_modules/tesseract.js-core/*lstm.wasm',
+            './node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
             './node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs',
         ],
         '/api/chat': ['./skills/**/*'],

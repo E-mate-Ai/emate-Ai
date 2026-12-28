@@ -2,7 +2,6 @@ import { isQuizMetaQuestion, isQuizRequest } from './quizIntent';
 
 import { planRequest, type Result } from '@/lib/study-agent/plan';
 import { convertFilesToBase64 } from '@/lib/chat/attachments';
-import { File } from 'lucide-react';
 import type { ChatMessage } from './AITopperChatScreen';
 import { buildNotebookContext, appendToNotebook } from '@/lib/notebook';
 import {
@@ -44,9 +43,6 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
     setGuestCreditsState,
     currentUserId,
     isGuest,
-    attachedFiles,
-    setAttachedFiles,
-    setPreviewUrls,
     quizLoading,
     setAgentSkillStatus,
     lastQuizRef,
@@ -133,8 +129,8 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
     setAgentSkillStatus('');
     // Support legacy call-site: handleSend(prompt, true) where second arg is the flag
     const isSystemAction = _systemAction === true || attachmentOverride === true;
-    // The composer passes fresh files before React flushes attachment state.
-    const sendAttachments = Array.isArray(attachmentOverride) ? attachmentOverride : attachedFiles;
+    // Only send files submitted by the active composer.
+    const sendAttachments = Array.isArray(attachmentOverride) ? attachmentOverride : [];
     const hasAttachments = sendAttachments.length > 0;
     const content = (text ?? inputValue).trim();
     if ((!content && !hasAttachments) || isStreaming || quizLoading || sendInFlightRef.current)
@@ -695,7 +691,7 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
           mode,
           subject: isStudyMode ? selectedContext.subject : undefined,
           unit: isStudyMode ? selectedContext.unit : undefined,
-          model: isGuest ? 'emate' : selectedModel,
+          model: selectedModel,
           notebookContext,
           isGeneralChat: !isStudyMode,
           attachments: base64Attachments,
@@ -712,9 +708,6 @@ export function createChatActions(workspace: ReturnType<typeof useChatWorkspace>
           setGuestCreditsState(0);
         }
       }
-      // Clear attachments immediately after sending
-      setAttachedFiles([]);
-      setPreviewUrls([]);
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));

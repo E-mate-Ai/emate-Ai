@@ -1,3 +1,4 @@
+import { getFreeModels, visibleModels, isFreeChatModel } from '@/lib/freeModelCatalog';
 import { quizPriorities } from '@/lib/study-agent/learning';
 import { planRequest, markdown } from '@/lib/study-agent/plan';
 import { executePlan } from '@/lib/study-agent/execute';
@@ -92,8 +93,7 @@ async function getLiveFreeFallbackModels(
           !excluded.has(candidate.id) &&
           !candidate.id.startsWith('~') &&
           candidate.id !== 'openrouter/auto' &&
-          Number(candidate.pricing?.prompt ?? 1) === 0 &&
-          Number(candidate.pricing?.completion ?? 1) === 0 &&
+          isFreeChatModel(candidate) &&
           (!inputModalities ||
             (inputModalities.includes('text') &&
               (!requireVision || inputModalities.includes('image')))) &&
@@ -249,15 +249,25 @@ export async function POST(req: Request) {
       );
     }
 
-    // For guests or users using the server free key (without their own BYOK key):
-    // Always route through e-Mate's free resilient mesh (starting with openrouter/free)
-    // so they never fail due to paid model requirements, invalid model IDs, or burned cascade slots.
+    // Only accept explicit free selections from the server-verified catalog.
+    const choice =
+      typeof model === 'string' &&
+      model.includes('/') &&
+      runtimeSettings.modelConfig.modelSelectorEnabled !== false
+        ? visibleModels(
+            await getFreeModels(),
+            runtimeSettings.modelConfig,
+            runtimeSettings.flags.some((f) => f.id === 'experimentalAI' && f.enabled)
+          ).find((m) => m.id === model)
+        : undefined;
     const isUsingServerKey = !userKey;
     const activeEngine = runtimeSettings.modelConfig.activeEngineForEmate || PRIMARY_MODEL;
 
     // Auto (Task-Aware) model selection: classify prompt and pick the best capable model
     let selectedModel: string;
-    if (model === 'auto' || (isUsingServerKey && activeEngine === PRIMARY_MODEL)) {
+    if (choice) {
+      selectedModel = choice.id;
+    } else if (model === 'auto' || (isUsingServerKey && activeEngine === PRIMARY_MODEL)) {
       const lastUserText = (() => {
         const lastMsg = (messages as Array<{ role: string; content: unknown }>)
           .filter((m) => m.role === 'user')
@@ -304,9 +314,10 @@ export async function POST(req: Request) {
 
     // Extract text from any document attachments (PDF, DOCX, etc.) if not already present
     for (const att of requestAttachments) {
-      if (!att.text && att.data && typeof att.data === 'string') {
+      if (!att.text?.trim() && typeof att.data === 'string') {
         const isImage =
           Boolean(att.mimeType?.startsWith('image/')) ||
+          att.data.startsWith('data:image/') ||
           /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(att.fileName || '');
         if (!isImage) {
           try {
@@ -331,6 +342,15 @@ export async function POST(req: Request) {
               '[Chat] Could not extract text from document attachment:',
               att.fileName,
               err
+            );
+          }
+          if (!att.text?.trim()) {
+            return Response.json(
+              {
+                error:
+                  'Could not read the attachment. Try a clearer scan (up to 10 scanned pages per PDF), searchable PDF, DOCX or plain text file.',
+              },
+              { status: 422 }
             );
           }
         }
@@ -715,7 +735,7 @@ export async function POST(req: Request) {
      * 16 free OpenRouter models if any model crashes or rate-limits.
      */
     const baseCascade = getFreeModelCascade(selectedModel).filter(
-      (id) => id && !id.startsWith('~')
+      (id) => id && (!id.startsWith('~') || id === selectedModel)
     );
     // When an image is attached, discover currently live free vision models upfront
     // instead of relying only on hardcoded slugs that may be rate-limited or down.
@@ -727,7 +747,8 @@ export async function POST(req: Request) {
     const attemptOrder = rankModels(
       containsImage
         ? [
-            ...(selectedMetadata?.capabilities.supportsVisionInput && !selectedModel.startsWith('~')
+            ...((choice?.supportsImages && selectedModel === choice.id) ||
+            selectedMetadata?.capabilities.supportsVisionInput
               ? [selectedModel]
               : []),
             ...liveVisionUpfront,

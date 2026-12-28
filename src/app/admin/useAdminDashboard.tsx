@@ -260,7 +260,11 @@ export function useAdminDashboard({ section = 'overview' }: { section?: AdminSec
     setError(null);
     try {
       const data = await postAdminAction({ action: 'switch-active-model', modelId: engineId });
-      if (data.config) setModelConfig(data.config);
+      if (data.config)
+        setModelConfig((current) => ({
+          ...current,
+          activeEngineForEmate: data.config.activeEngineForEmate,
+        }));
       setModelFeedback(`e-Mate engine switched to ${engineId}`);
       window.setTimeout(() => setModelFeedback(null), 3500);
     } catch (err) {

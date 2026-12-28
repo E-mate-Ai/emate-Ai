@@ -1,4 +1,6 @@
 'use client';
+import { ALL_FREE_MODELS } from '@/lib/modelConfig';
+import { ModelLogo } from './ModelLogo';
 import NextImage from 'next/image';
 
 import { useRef, useState, useEffect, useCallback } from 'react';
@@ -67,70 +69,29 @@ export function ModelSparkleIcon() {
   );
 }
 
-export function ModelIcon({ model, className }: { model: string; className?: string }) {
+export function ModelIcon({
+  model,
+  className,
+}: {
+  model: string | { id: string; name: string; logoUrl?: string };
+  className?: string;
+}) {
+  if (typeof model !== 'string') return <ModelLogo {...model} className={className} />;
   const norm = model.toLowerCase();
 
-  // Flagship e-Mate model logo — use actual brand logo
-  if (norm.includes('emate') || norm.includes('e-mate')) {
-    return (
-      <NextImage
-        unoptimized
-        width={64}
-        height={64}
-        src="/asset/images/e.svg"
-        alt="e-Mate"
-        className={cn('w-4 h-4 object-contain shrink-0 rounded-[3px] select-none', className)}
-        title="e-Mate AI"
-      />
-    );
-  }
-
-  const brandIcons: Record<string, string> = {
-    'e-Mate': '/asset/images/e.svg',
-    emate: '/asset/images/e.svg',
-    'Gemini 2.0 Flash':
-      'https://res.cloudinary.com/drhx7imeb/image/upload/v1781695268/google-gemini-icon_l6kk5q.svg',
-    'Gemini 2.0 Flash (Free)':
-      'https://res.cloudinary.com/drhx7imeb/image/upload/v1781695268/google-gemini-icon_l6kk5q.svg',
-    'Gemini 2.0 Flash Exp':
-      'https://res.cloudinary.com/drhx7imeb/image/upload/v1781695268/google-gemini-icon_l6kk5q.svg',
-    'Gemini 2.0 Pro Exp':
-      'https://res.cloudinary.com/drhx7imeb/image/upload/v1781695268/google-gemini-icon_l6kk5q.svg',
-    'Gemini 2.5 Flash':
-      'https://res.cloudinary.com/drhx7imeb/image/upload/v1781695268/google-gemini-icon_l6kk5q.svg',
-    'Gemini 2.5 Pro':
-      'https://res.cloudinary.com/drhx7imeb/image/upload/v1781695268/google-gemini-icon_l6kk5q.svg',
-    'GPT-4o Mini':
-      'https://res.cloudinary.com/drhx7imeb/image/upload/v1781695269/openai-icon_zozuib.svg',
-    'Claude 3.5 Sonnet':
-      'https://res.cloudinary.com/drhx7imeb/image/upload/v1781695268/Claude_AI_symbol_yqfzlc.svg',
-  };
-
-  if (brandIcons[model]) {
-    return (
-      <NextImage
-        unoptimized
-        width={64}
-        height={64}
-        src={brandIcons[model]}
-        alt={model}
-        className={cn('object-contain', className)}
-      />
-    );
-  }
-
-  if (norm.includes('gemini') || norm.includes('google')) {
-    return (
-      <NextImage
-        unoptimized
-        width={64}
-        height={64}
-        src="https://res.cloudinary.com/drhx7imeb/image/upload/v1781695268/google-gemini-icon_l6kk5q.svg"
-        alt={model}
-        className={cn('object-contain', className)}
-      />
-    );
-  }
+  const known = ALL_FREE_MODELS.find((item) => item.name === model || item.id === model);
+  const id =
+    known?.id ??
+    (model.includes('/')
+      ? model
+      : norm.includes('gemini') || norm.includes('google')
+        ? 'google/gemini'
+        : norm.startsWith('gpt-')
+          ? 'openai/gpt'
+          : norm.startsWith('claude')
+            ? 'anthropic/claude'
+            : undefined);
+  if (id) return <ModelLogo id={id} name={known?.name ?? model} className={className} />;
 
   if (norm.includes('llama') || norm.includes('meta')) {
     return (

@@ -332,23 +332,26 @@ export async function parsePdf(
     ensureCanvasGlobals();
     const { PDFParse } = await import('pdf-parse');
 
-    // Configure worker location with fileURL for ESM compatibility, with inline fallback
-    try {
-      const { createRequire } = await import('module');
-      const { pathToFileURL } = await import('url');
-      const req = createRequire(import.meta.url);
-      const workerPath = req.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs');
-      PDFParse.setWorker(pathToFileURL(workerPath).href);
-    } catch {
-      try {
-        PDFParse.setWorker('');
-      } catch {
-        // Continue with default
-      }
-    }
+    // Next bundles server routes, so a worker resolved relative to import.meta.url
+    // can point into a build chunk. Use the matching worker shipped by pdf-parse.
+    const { getData } = await import('pdf-parse/worker');
+    PDFParse.setWorker(getData());
 
     const parser = new PDFParse({ data: buffer });
-    const result = await parser.getText();
+    const result = await parser
+      .getText()
+      .then(async (result) => {
+        if (result.pages.some((page) => !page.text.trim())) {
+          const { recognizeScans } = await import('./pdfOcr');
+          if (await recognizeScans(parser, result.pages)) {
+            result.text = result.pages
+              .map((page) => page.text + '\n-- ' + page.num + ' of ' + result.total + ' --')
+              .join('\n\n');
+          }
+        }
+        return result;
+      })
+      .finally(() => parser.destroy());
 
     const pages: PageMapEntry[] = (result.pages || [])
       .map((page) => ({
@@ -364,7 +367,7 @@ export async function parsePdf(
 
     if (!cleanText || pages.length === 0) {
       throw new DocumentParsingError(
-        `PDF "${fileName}" contains no extractable text (it may be a scanned image or password-protected). Please upload a text-based PDF.`,
+        `PDF "${fileName}" contains no readable text after OCR. Try a clearer scan or a searchable PDF.`,
         {
           code: 'PDF_NO_TEXT',
           fileName,

@@ -1,3 +1,4 @@
+import { isFreeChatModel } from './freeModelCatalog';
 /**
  * Vision integration layer — handles multimodal message formatting
  * and image explanation for OpenRouter vision models.
@@ -147,8 +148,7 @@ export async function discoverLiveVisionModels(
           !excluded.has(candidate.id) &&
           !candidate.id.startsWith('~') &&
           candidate.id !== 'openrouter/auto' &&
-          Number(candidate.pricing?.prompt ?? 1) === 0 &&
-          Number(candidate.pricing?.completion ?? 1) === 0 &&
+          isFreeChatModel(candidate) &&
           Array.isArray(inputModalities) &&
           inputModalities.includes('text') &&
           inputModalities.includes('image') &&

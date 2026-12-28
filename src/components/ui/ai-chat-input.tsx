@@ -1,4 +1,5 @@
 'use client';
+import { toast } from 'sonner';
 import {
   Attachment,
   MorphingText,
@@ -105,13 +106,16 @@ export interface PromptInputProps {
   placeholder?: string;
   className?: string;
   models?: string[];
+  modelDetails?: Record<string, { id: string; name: string; logoUrl?: string }>;
   efforts?: string[];
   defaultValue?: string;
   value?: string;
   onChange?: (value: string) => void;
+  /** Route drops outside the input through the active composer's attachment pipeline. */
+  workspaceDropRef?: React.Ref<React.DragEventHandler<HTMLDivElement>>;
   maxAttachments?: number;
-  /** When false, hides the attach-image button (e.g. for guest users). */
-  allowAttachments?: boolean;
+  /** Applied to the picker, clipboard, and both drop targets. */
+  allowAttachments?: boolean | 'guest';
   /** When false, hides the model selector from the input UI. */
   modelSelectorEnabled?: boolean;
   /** Controlled model label so fallback and manual choices stay in sync. */
@@ -128,11 +132,13 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
       onSubmit,
       placeholder = 'Ask e-Mate a question, paste notes, or type / for commands...',
       className,
+      modelDetails,
       models = ['Gemini 2.0 Flash', 'Gemini 2.5 Flash', 'GPT-4o Mini', 'Claude 3.5 Sonnet'],
       efforts = ['Quick', 'Balanced', 'Deep'],
       defaultValue = '',
       value: controlledValue,
       onChange,
+      workspaceDropRef,
       maxAttachments = 6,
       allowAttachments = true,
       modelSelectorEnabled = true,
@@ -471,17 +477,33 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
       []
     );
 
+    const guestPicker = allowAttachments === 'guest';
+    const acceptedTypes = guestPicker
+      ? 'image/*,.pdf,.docx,.txt,.md,.csv,.json,.xml,.yaml,.yml'
+      : 'image/*,.pdf,.doc,.docx,.txt,.md,.csv,.json,.xlsx,.ppt,.pptx';
     const processFiles = useCallback(
       (incomingFiles: File[]) => {
         if (!allowAttachments || incomingFiles.length === 0) return;
 
         const room = Math.max(0, maxAttachments - attachments.length);
-        const accepted = incomingFiles.slice(0, room);
+        const isImage = (file: File) =>
+          file.type.startsWith('image/') ||
+          ((!file.type || file.type === 'application/octet-stream') &&
+            /\.(png|jpe?g|webp|gif|svg|bmp|ico)$/i.test(file.name));
+        const eligible = guestPicker
+          ? incomingFiles.filter(
+              (file) =>
+                isImage(file) ||
+                file.type.startsWith('text/') ||
+                /\.(pdf|docx|txt|md|csv|json|xml|ya?ml)$/i.test(file.name)
+            )
+          : incomingFiles;
+        if (eligible.length !== incomingFiles.length)
+          toast.info('Choose an image, PDF, DOCX or plain text file.');
+        const accepted = eligible.slice(0, room);
 
         for (const file of accepted) {
-          const isImg =
-            file.type.startsWith('image/') ||
-            /\.(png|jpe?g|webp|gif|svg|bmp|ico)$/i.test(file.name);
+          const isImg = isImage(file);
           const url = URL.createObjectURL(file);
           if (isImg) {
             // Show thumbnail immediately so dropped/pasted images never stall or disappear
@@ -515,7 +537,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
           }
         }
       },
-      [allowAttachments, attachments.length, maxAttachments, addAttachment]
+      [allowAttachments, guestPicker, attachments.length, maxAttachments, addAttachment]
     );
 
     const handleFilesChosen = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -601,6 +623,8 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
       [allowAttachments, processFiles]
     );
 
+    React.useImperativeHandle(workspaceDropRef, () => handleDrop, [handleDrop]);
+
     const removeAttachment = (id: string) => {
       setAttachments((prev) => {
         const target = prev.find((a) => a.id === id);
@@ -631,7 +655,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*,.pdf,.doc,.docx,.txt,.md,.csv,.json,.xlsx,.ppt,.pptx"
+            accept={acceptedTypes}
             multiple
             onChange={handleFilesChosen}
             className="hidden"
@@ -668,7 +692,10 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
                   onClick={() => setIsModelSelectOpen((v) => !v)}
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
                 >
-                  <ModelIcon model={selectedModel} className="w-3.5 h-3.5" />
+                  <ModelIcon
+                    model={modelDetails?.[selectedModel] ?? selectedModel}
+                    className="w-3.5 h-3.5"
+                  />
                   <span className="hidden sm:inline text-[11px]">{selectedModel}</span>
                   <ChevronDown className="w-3 h-3 text-zinc-400" />
                 </button>
@@ -689,7 +716,10 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
                             : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                         }`}
                       >
-                        <ModelIcon model={m} className="w-3.5 h-3.5 shrink-0" />
+                        <ModelIcon
+                          model={modelDetails?.[m] ?? m}
+                          className="w-3.5 h-3.5 shrink-0"
+                        />
                         <span className="truncate">{m}</span>
                       </button>
                     ))}
@@ -793,7 +823,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
           name="chatFileAttachment"
           ref={fileInputRef}
           type="file"
-          accept="image/*,.pdf,.doc,.docx,.txt,.md,.csv,.json,.xlsx,.ppt,.pptx"
+          accept={acceptedTypes}
           multiple
           onChange={handleFilesChosen}
           className="hidden"
@@ -943,9 +973,12 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => {
                       e.stopPropagation();
-                      setIsAttachMenuOpen((v) => !v);
+                      if (guestPicker) fileInputRef.current?.click();
+                      else setIsAttachMenuOpen((v) => !v);
                     }}
-                    aria-label="Attach files or access tools"
+                    aria-label={
+                      guestPicker ? 'Attach files or photos' : 'Attach files or access tools'
+                    }
                     aria-expanded={isAttachMenuOpen}
                     className="h-8 w-8 rounded-lg flex items-center justify-center text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors outline-none cursor-pointer"
                   >
@@ -1095,7 +1128,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
                     aria-label={`Select model. Current: ${selectedModel}`}
                   >
                     <ModelIcon
-                      model={selectedModel}
+                      model={modelDetails?.[selectedModel] ?? selectedModel}
                       className="size-3.5 opacity-80 group-hover:opacity-100 transition-opacity"
                     />
                     <span className="text-xs font-semibold select-none">
@@ -1104,7 +1137,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
                   </button>
 
                   {isModelSelectOpen && (
-                    <div className="absolute bottom-full left-0 mb-2 z-50 w-48 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/95 p-1.5 shadow-xl backdrop-blur-md flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="absolute bottom-full left-0 mb-2 z-50 w-64 max-w-[80vw] max-h-72 overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/95 p-1.5 shadow-xl backdrop-blur-md flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-150">
                       {models.map((model) => (
                         <button
                           key={model}
@@ -1124,7 +1157,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(
                         >
                           <span className="flex items-center gap-2">
                             <ModelIcon
-                              model={model}
+                              model={modelDetails?.[model] ?? model}
                               className="size-3.5 opacity-85 group-hover:opacity-100 transition-opacity"
                             />
                             {model}

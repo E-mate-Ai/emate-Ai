@@ -13,6 +13,7 @@ import {
 } from './DashboardPanels';
 
 import dynamic from 'next/dynamic';
+import { ModelLogo } from '@/components/ui/ModelLogo';
 import NextImage from 'next/image';
 
 import Link from 'next/link';
@@ -583,81 +584,52 @@ export default function AdminDashboard(props: { section?: AdminSection }) {
 
                       {/* Engine presets */}
                       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                        {[
-                          {
-                            id: 'google/gemini-2.0-flash:free',
-                            name: 'Gemini 2.0 Flash',
-                            tag: 'Fastest • Multimodal',
-                            desc: 'Sub-second answers, image recognition & study support',
-                          },
-                          {
-                            id: 'deepseek/deepseek-r1:free',
-                            name: 'DeepSeek R1',
-                            tag: 'Math & STEM',
-                            desc: 'Step-by-step proofs, derivations & logic chains',
-                          },
-                          {
-                            id: 'meta-llama/llama-3.3-70b-instruct:free',
-                            name: 'Llama 3.3 70B',
-                            tag: 'High Intelligence',
-                            desc: 'Frontier writing, summaries & debate analysis',
-                          },
-                          {
-                            id: 'qwen/qwen-2.5-coder-32b-instruct:free',
-                            name: 'Qwen 2.5 Coder',
-                            tag: 'Code & Algorithms',
-                            desc: 'Programming, debugging & syntax assistance',
-                          },
-                          {
-                            id: 'mistralai/mistral-small-3:free',
-                            name: 'Mistral Small 3',
-                            tag: 'Compact Logic',
-                            desc: 'Fast, concise explanations and flashcards',
-                          },
-                          {
-                            id: 'openrouter/auto',
-                            name: 'OpenRouter Auto',
-                            tag: 'Live Auto Failover',
-                            desc: 'Dynamic real-time routing to best free model',
-                          },
-                        ].map((opt) => {
-                          const isActive = modelConfig.activeEngineForEmate === opt.id;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => switchActiveEngine(opt.id)}
-                              disabled={!settingsStorageAvailable || savingEngine}
-                              aria-pressed={isActive}
-                              className={`flex flex-col text-left p-3.5 rounded-xl border transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
-                                isActive
-                                  ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500'
-                                  : 'bg-white border-slate-200 hover:border-slate-200'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between w-full mb-1">
-                                <span className="font-semibold text-xs text-slate-900">
-                                  {opt.name}
+                        {(availableModels.length ? availableModels : ALL_FREE_MODELS)
+                          .filter((m) => !m.isFlagship)
+                          .map((opt) => {
+                            const isActive = modelConfig.activeEngineForEmate === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => switchActiveEngine(opt.id)}
+                                disabled={!settingsStorageAvailable || savingEngine}
+                                aria-pressed={isActive}
+                                className={`flex flex-col text-left p-3.5 rounded-xl border transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+                                  isActive
+                                    ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500'
+                                    : 'bg-white border-slate-200 hover:border-slate-200'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between w-full mb-1">
+                                  <span className="font-semibold text-xs text-slate-900">
+                                    <ModelLogo
+                                      logoUrl={opt.logoUrl}
+                                      id={opt.id}
+                                      name={opt.name}
+                                      className="w-4 h-4 mr-1"
+                                    />
+                                    {opt.name}
+                                  </span>
+                                  {isActive ? (
+                                    <span className="flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">
+                                      <Check size={9} /> Active
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                                      Switch
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-[10px] font-medium text-blue-700 mb-1">
+                                  {opt.badge}
                                 </span>
-                                {isActive ? (
-                                  <span className="flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">
-                                    <Check size={9} /> Active
-                                  </span>
-                                ) : (
-                                  <span className="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
-                                    Switch
-                                  </span>
-                                )}
-                              </div>
-                              <span className="text-[10px] font-medium text-blue-700 mb-1">
-                                {opt.tag}
-                              </span>
-                              <span className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">
-                                {opt.desc}
-                              </span>
-                            </button>
-                          );
-                        })}
+                                <span className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">
+                                  {opt.description}
+                                </span>
+                              </button>
+                            );
+                          })}
                       </div>
                     </div>
 
@@ -704,30 +676,19 @@ export default function AdminDashboard(props: { section?: AdminSection }) {
                         {(availableModels.length > 0 ? availableModels : ALL_FREE_MODELS).map(
                           (m) => {
                             const isEmate = m.id === 'emate';
-                            const isAllowed =
-                              isEmate ||
-                              modelConfig.enabledModelIds.length === 0 ||
-                              modelConfig.enabledModelIds.includes(m.id);
+                            const isAllowed = isEmate || modelConfig.enabledModelIds.includes(m.id);
                             return (
                               <div
                                 key={m.id}
                                 className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-white transition-colors"
                               >
                                 <div className="flex items-center gap-2.5 min-w-0 pr-3">
-                                  {isEmate ? (
-                                    <NextImage
-                                      unoptimized
-                                      src="/asset/images/e.svg"
-                                      alt="e-Mate"
-                                      width={24}
-                                      height={24}
-                                      className="h-6 w-6 max-h-6 max-w-6 object-contain rounded-lg shrink-0"
-                                    />
-                                  ) : (
-                                    <div className="w-6 h-6 rounded-lg bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-700 shrink-0">
-                                      {m.name[0]}
-                                    </div>
-                                  )}
+                                  <ModelLogo
+                                    logoUrl={m.logoUrl}
+                                    id={m.id}
+                                    name={m.name}
+                                    className="h-6 w-6 rounded-lg"
+                                  />
                                   <div className="min-w-0">
                                     <div className="flex items-center gap-1.5">
                                       <span className="font-medium text-xs text-slate-900 truncate">

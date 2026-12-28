@@ -1,3 +1,4 @@
+import { getFreeModels } from '@/lib/freeModelCatalog';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { ALL_FREE_MODELS } from '@/lib/modelConfig';
 
@@ -19,6 +20,7 @@ export type AdminFeatureFlag = {
 export type RuntimeModelConfig = {
   activeEngineForEmate: string;
   enabledModelIds: string[];
+  autoIncludeNewModels?: boolean;
   modelSelectorEnabled: boolean;
   updatedAt: string;
 };
@@ -85,23 +87,25 @@ function getAdminSettingsClient(): SupabaseClient | null {
   });
 }
 
-function normalizeModelConfig(value: unknown): RuntimeModelConfig {
+async function normalizeModelConfig(value: unknown): Promise<RuntimeModelConfig> {
   if (!value || typeof value !== 'object') return { ...DEFAULT_MODEL_CONFIG };
   const candidate = value as Partial<RuntimeModelConfig>;
-  const modelIds = new Set(ALL_FREE_MODELS.map((model) => model.id));
+
   const activeEngine = candidate.activeEngineForEmate;
   const enabledModelIds = Array.isArray(candidate.enabledModelIds)
-    ? candidate.enabledModelIds.filter(
-        (id): id is string => typeof id === 'string' && modelIds.has(id)
-      )
+    ? candidate.enabledModelIds.filter((id): id is string => typeof id === 'string')
     : DEFAULT_MODEL_CONFIG.enabledModelIds;
 
   return {
     activeEngineForEmate:
-      typeof activeEngine === 'string' && modelIds.has(activeEngine)
+      typeof activeEngine === 'string' &&
+      activeEngine !== 'emate' &&
+      activeEngine !== 'openrouter/free' &&
+      (await getFreeModels()).some((m) => m.id === activeEngine)
         ? activeEngine
         : DEFAULT_MODEL_CONFIG.activeEngineForEmate,
     enabledModelIds,
+    autoIncludeNewModels: candidate.autoIncludeNewModels,
     modelSelectorEnabled:
       typeof candidate.modelSelectorEnabled === 'boolean'
         ? candidate.modelSelectorEnabled
@@ -156,7 +160,7 @@ export async function getAdminSettings(): Promise<AdminSettingsResult> {
 
   const modelRow = rows.get('model_config');
   const selectorFlag = flags.find((flag) => flag.id === 'openrouterModelSelector');
-  const modelConfig = normalizeModelConfig(modelRow?.value);
+  const modelConfig = await normalizeModelConfig(modelRow?.value);
   modelConfig.modelSelectorEnabled = selectorFlag?.enabled ?? true;
   modelConfig.updatedAt = modelRow?.updated_at || modelConfig.updatedAt;
 
@@ -199,13 +203,14 @@ export async function saveModelConfig(
   if (!current.storageAvailable)
     throw new Error(current.storageError || 'Admin settings storage is unavailable.');
   const updatedAt = new Date().toISOString();
-  const next = normalizeModelConfig({ ...current.modelConfig, ...patch, updatedAt });
+  const next = await normalizeModelConfig({ ...current.modelConfig, ...patch, updatedAt });
   const { error } = await db.from('admin_settings').upsert(
     {
       setting_key: 'model_config',
       value: {
         activeEngineForEmate: next.activeEngineForEmate,
         enabledModelIds: next.enabledModelIds,
+        autoIncludeNewModels: next.autoIncludeNewModels,
         updatedAt,
       },
       updated_at: updatedAt,

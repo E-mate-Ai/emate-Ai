@@ -10,7 +10,7 @@ import {
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { BookOpen, Brain, Sparkles, Compass, File } from 'lucide-react';
+import { BookOpen, Brain, Sparkles, Compass } from 'lucide-react';
 import type { ChatMessage, SelectedContext, StudyMode } from './AITopperChatScreen';
 import { applyTheme } from '@/lib/theme';
 import { getSubjects, getNotebook, type Subject } from '@/lib/notebook';
@@ -73,8 +73,9 @@ export function useChatWorkspace({
   const [isSupabaseSignedUp, setIsSupabaseSignedUp] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isModelSelectorEnabled, setIsModelSelectorEnabled] = useState(true);
-  const [availableModelIds, setAvailableModelIds] = useState<string[] | null>(null);
-  const [experimentalModelsEnabled, setExperimentalModelsEnabled] = useState(false);
+  const [MODELS, setModels] = useState<{ id: string; name: string; logoUrl?: string }[]>(
+    ALL_FREE_MODELS.filter((m) => !m.badge.toLowerCase().includes('experimental'))
+  );
   const [isStudyModeEnabled, setIsStudyModeEnabled] = useState(true);
   const [isReferralProgramEnabled, setIsReferralProgramEnabled] = useState(true);
   const [maintenanceMode, setMaintenanceMode] = useState(false);
@@ -100,9 +101,9 @@ export function useChatWorkspace({
         setIsModelSelectorEnabled(flags.openrouterModelSelector !== false);
         setIsStudyModeEnabled(flags.newStudyMode !== false);
         setIsReferralProgramEnabled(flags.referralProgram !== false);
-        setExperimentalModelsEnabled(flags.experimentalAI === true);
-        if (Array.isArray(data?.modelConfig?.enabledModelIds)) {
-          setAvailableModelIds(data.modelConfig.enabledModelIds);
+        const models = data.modelConfig?.models;
+        if (Array.isArray(models) && models[0]?.id === 'emate') {
+          setModels(models);
         }
         setMaintenanceMode(flags.maintenanceMode === true);
         if (flags.newStudyMode === false) setIsStudyMode(false);
@@ -445,8 +446,7 @@ export function useChatWorkspace({
       window.dispatchEvent(new Event('nk-general-chat-change'));
     }
   }, [isStudyMode]);
-  const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
-  const [, setPreviewUrls] = useState<string[]>([]);
+  const workspaceDropRef = useRef<React.DragEventHandler<HTMLDivElement> | null>(null);
   const [, setIsSidebarOpen] = useState(true);
   const [isArtifactsOpen, setIsArtifactsOpen] = useState(false);
   const [selectedArtifactId, setSelectedArtifactId] = useState<string | null>(null);
@@ -539,18 +539,14 @@ export function useChatWorkspace({
     }, 200);
   };
 
-  const handleWindowDragEnter = useCallback(
-    (e: React.DragEvent) => {
-      if (isGuest) return;
-      e.preventDefault();
-      e.stopPropagation();
-      windowDragCounterRef.current += 1;
-      if (e.dataTransfer.items && e.dataTransfer.items.length > 0) {
-        setIsWindowDragging(true);
-      }
-    },
-    [isGuest]
-  );
+  const handleWindowDragEnter = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    windowDragCounterRef.current += 1;
+    if (e.dataTransfer.items && e.dataTransfer.items.length > 0) {
+      setIsWindowDragging(true);
+    }
+  }, []);
 
   const handleWindowDragLeave = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -567,41 +563,21 @@ export function useChatWorkspace({
     e.stopPropagation();
   }, []);
 
-  const handleWindowDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      windowDragCounterRef.current = 0;
-      setIsWindowDragging(false);
-      if (isGuest) return;
-
-      const droppedFiles = Array.from(e.dataTransfer.files || []);
-      const validFiles = droppedFiles.filter((f) => f.type.startsWith('image/') || f.type !== '');
-      if (validFiles.length === 0) return;
-
-      setAttachedFiles((prev) => [...prev, ...validFiles]);
-      setPreviewUrls((prev) => [
-        ...prev,
-        ...validFiles.map((f) => (f.type.startsWith('image/') ? URL.createObjectURL(f) : '')),
-      ]);
-      toast.success(`${validFiles.length} file(s) attached`);
-    },
-    [isGuest]
-  );
+  const handleWindowDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    windowDragCounterRef.current = 0;
+    setIsWindowDragging(false);
+    // Capture once, even when a drag crosses from the workspace into the composer.
+    workspaceDropRef.current?.(e);
+  }, []);
 
   const [, setIsModelMenuOpen] = useState(false);
   const modelMenuRef = useRef<HTMLDivElement>(null);
 
   // All free models are selectable in both guest and signed-in sessions.
-  const MODELS = ALL_FREE_MODELS;
-
-  const visibleModelNames = MODELS.filter(
-    (model) =>
-      model.isFlagship ||
-      ((availableModelIds === null || availableModelIds.includes(model.id)) &&
-        (experimentalModelsEnabled || !model.badge.toLowerCase().includes('experimental')))
-  ).map((model) => model.name);
-
+  const visibleModelNames = MODELS.map((model) => model.name);
+  const modelDetails = Object.fromEntries(MODELS.map((m) => [m.name, m]));
   const activeModel = MODELS.find((m) => m.id === selectedModel) || MODELS[0];
 
   const activeModelName = activeModel.name;
@@ -699,7 +675,7 @@ export function useChatWorkspace({
     setMessages,
     mode,
     selectedContext,
-    selectedModel,
+    selectedModel: activeModel.id,
     setSelectedModel,
     router,
     inputValue,
@@ -738,9 +714,7 @@ export function useChatWorkspace({
     isGuestOutOfCredits,
     handleConnectOpenRouter,
     handleOpenRouterConnect,
-    attachedFiles,
-    setAttachedFiles,
-    setPreviewUrls,
+    workspaceDropRef,
     isArtifactsOpen,
     setIsArtifactsOpen,
     selectedArtifactId,
@@ -764,6 +738,7 @@ export function useChatWorkspace({
     handleWindowDrop,
     MODELS,
     visibleModelNames,
+    modelDetails,
     activeModelName,
     centerInputRef,
     chatScrollContainerRef,

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createClient as createServerSupabase } from '@/lib/supabase/server';
-import { ALL_FREE_MODELS } from '@/lib/modelConfig';
+import { getFreeModels, enabledModels } from '@/lib/freeModelCatalog';
 import {
   getAdminSettings,
   saveFeatureFlag,
@@ -515,11 +515,14 @@ export async function GET(request: Request) {
 
     // ── Model Config ──────────────────────────────────────────────────────────────
     if (action === 'model-config') {
-      const settings = await getAdminSettings();
+      const [settings, allModels] = await Promise.all([getAdminSettings(), getFreeModels()]);
       return NextResponse.json({
         ok: true,
-        config: settings.modelConfig,
-        allModels: ALL_FREE_MODELS,
+        config: {
+          ...settings.modelConfig,
+          enabledModelIds: enabledModels(allModels, settings.modelConfig).map((m) => m.id),
+        },
+        allModels,
         storageAvailable: settings.storageAvailable,
         storageError: settings.storageError,
       });
@@ -612,6 +615,7 @@ export async function POST(request: Request) {
     }
 
     if (action === 'update-model-config') {
+      const allModels = await getFreeModels();
       const patch = body?.config;
       if (!patch || typeof patch !== 'object') {
         return NextResponse.json({ ok: false, error: 'Invalid config payload.' }, { status: 400 });
@@ -625,7 +629,7 @@ export async function POST(request: Request) {
       }
       if (
         patch.activeEngineForEmate !== undefined &&
-        !ALL_FREE_MODELS.some((model) => model.id === patch.activeEngineForEmate)
+        !allModels.some((model) => !model.isFlagship && model.id === patch.activeEngineForEmate)
       ) {
         return NextResponse.json({ ok: false, error: 'Unknown active model.' }, { status: 400 });
       }
@@ -633,13 +637,17 @@ export async function POST(request: Request) {
         patch.enabledModelIds !== undefined &&
         (!Array.isArray(patch.enabledModelIds) ||
           patch.enabledModelIds.some(
-            (id: unknown) =>
-              typeof id !== 'string' || !ALL_FREE_MODELS.some((model) => model.id === id)
+            (id: unknown) => typeof id !== 'string' || !allModels.some((model) => model.id === id)
           ))
       ) {
         return NextResponse.json(
           { ok: false, error: 'enabledModelIds contains an unknown model.' },
           { status: 400 }
+        );
+      }
+      if (patch.enabledModelIds) {
+        patch.autoIncludeNewModels = allModels.every(
+          (m) => m.isFlagship || patch.enabledModelIds.includes(m.id)
         );
       }
       const updated = await saveModelConfig(patch);
@@ -651,7 +659,9 @@ export async function POST(request: Request) {
       if (!activeModelId) {
         return NextResponse.json({ ok: false, error: 'modelId is required.' }, { status: 400 });
       }
-      if (!ALL_FREE_MODELS.some((model) => model.id === activeModelId)) {
+      if (
+        !(await getFreeModels()).some((model) => !model.isFlagship && model.id === activeModelId)
+      ) {
         return NextResponse.json({ ok: false, error: 'Unknown active model.' }, { status: 400 });
       }
       const updated = await saveModelConfig({ activeEngineForEmate: activeModelId });

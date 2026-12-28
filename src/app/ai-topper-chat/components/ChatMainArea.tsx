@@ -65,8 +65,7 @@ export default function ChatMainArea(props: ChatMainAreaProps) {
     isGuest,
     isGuestOutOfCredits,
     handleOpenRouterConnect,
-    setAttachedFiles,
-    setPreviewUrls,
+    workspaceDropRef,
     isArtifactsOpen,
     setIsArtifactsOpen,
     selectedArtifactId,
@@ -86,6 +85,7 @@ export default function ChatMainArea(props: ChatMainAreaProps) {
     handleWindowDrop,
     MODELS,
     visibleModelNames,
+    modelDetails,
     activeModelName,
     centerInputRef,
     chatScrollContainerRef,
@@ -123,7 +123,7 @@ export default function ChatMainArea(props: ChatMainAreaProps) {
       onDragEnter={handleWindowDragEnter}
       onDragLeave={handleWindowDragLeave}
       onDragOver={handleWindowDragOver}
-      onDrop={handleWindowDrop}
+      onDropCapture={handleWindowDrop}
       className="flex-1 flex flex-col min-w-0 h-full min-h-0 max-h-full overflow-hidden relative transition-colors duration-500"
       style={{
         background: theme === 'dark' ? '#080809' : '#f9f9fb',
@@ -132,14 +132,16 @@ export default function ChatMainArea(props: ChatMainAreaProps) {
       }}
     >
       {/* Full-window drop zone overlay when a file is dragged over the chat */}
-      {isWindowDragging && !isGuest && (
+      {isWindowDragging && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center border-2 border-dashed border-blue-500 bg-blue-50/70 dark:bg-blue-950/50 backdrop-blur-sm pointer-events-none transition-all duration-200 animate-in fade-in">
           <UploadCloud className="w-12 h-12 text-blue-600 dark:text-blue-400 animate-bounce mb-3" />
           <p className="text-base font-semibold text-blue-900 dark:text-blue-100">
             Drop your files here
           </p>
           <p className="text-xs text-blue-600 dark:text-blue-300 mt-1">
-            Images, PDFs, and notes supported
+            {isGuest
+              ? 'Images and documents use your existing free chat credits'
+              : 'Images, PDFs, and notes supported'}
           </p>
         </div>
       )}
@@ -717,28 +719,26 @@ export default function ChatMainArea(props: ChatMainAreaProps) {
               </div>
             )}
             <PromptInput
+              workspaceDropRef={workspaceDropRef}
               value={inputValue}
               onChange={setInputValue}
               onSubmit={(text, meta) => {
                 // Map the display name back to a real model id for the API
                 const model = MODELS.find((m) => m.name === meta.model);
                 if (model) setSelectedModel(model.id);
-                if (meta.attachments.length) {
-                  setAttachedFiles(meta.attachments);
-                  setPreviewUrls(meta.attachments.map((f) => URL.createObjectURL(f)));
-                }
                 handleSend(text, meta.attachments, undefined, meta.enhanceImagePrompts);
               }}
               enhanceImagePrompts={enhanceImagePrompts}
               models={visibleModelNames}
-              modelSelectorEnabled={isGuest || isModelSelectorEnabled}
+              modelDetails={modelDetails}
+              modelSelectorEnabled={isModelSelectorEnabled}
               selectedModel={activeModelName}
               onModelChange={(name) => {
                 const model = MODELS.find((item) => item.name === name);
                 if (model) setSelectedModel(model.id);
               }}
               efforts={['Quick', 'Balanced', 'Deep']}
-              allowAttachments={!isGuest}
+              allowAttachments={isGuest ? 'guest' : true}
               placeholder={
                 !isStudyMode
                   ? 'Ask anything, brainstorm ideas, debug code, or type / for commands...'
@@ -907,26 +907,24 @@ export default function ChatMainArea(props: ChatMainAreaProps) {
               </div>
             )}
             <PromptInput
+              workspaceDropRef={workspaceDropRef}
               isSlim={true}
               onSubmit={(text, meta) => {
                 const model = MODELS.find((m) => m.name === meta.model);
                 if (model) setSelectedModel(model.id);
-                if (meta.attachments.length) {
-                  setAttachedFiles(meta.attachments);
-                  setPreviewUrls(meta.attachments.map((f) => URL.createObjectURL(f)));
-                }
                 handleSend(text, meta.attachments, undefined, meta.enhanceImagePrompts);
               }}
               enhanceImagePrompts={enhanceImagePrompts}
               models={visibleModelNames}
-              modelSelectorEnabled={isGuest || isModelSelectorEnabled}
+              modelDetails={modelDetails}
+              modelSelectorEnabled={isModelSelectorEnabled}
               selectedModel={activeModelName}
               onModelChange={(name) => {
                 const model = MODELS.find((item) => item.name === name);
                 if (model) setSelectedModel(model.id);
               }}
               efforts={['Quick', 'Balanced', 'Deep']}
-              allowAttachments={!isGuest}
+              allowAttachments={isGuest ? 'guest' : true}
               placeholder={
                 !isStudyMode
                   ? 'Ask e-Mate a question, debug code, or request help...'

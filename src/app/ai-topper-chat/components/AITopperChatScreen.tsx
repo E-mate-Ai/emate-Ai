@@ -20,7 +20,6 @@ import {
   ChevronLeft,
   X,
 } from 'lucide-react';
-import { ALL_FREE_MODELS } from '@/lib/modelConfig';
 
 export type StudyMode = 'deep-dive' | 'sprint';
 
@@ -83,7 +82,7 @@ export default function AITopperChatScreen() {
 
   useEffect(() => {
     const savedModel = localStorage.getItem('nk-selected-model');
-    if (savedModel && ALL_FREE_MODELS.some((model) => model.id === savedModel)) {
+    if (savedModel && (savedModel === 'emate' || savedModel.includes('/'))) {
       setSelectedModel(savedModel);
     }
     setModelPreferenceLoaded(true);

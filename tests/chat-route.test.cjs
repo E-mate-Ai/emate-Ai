@@ -111,3 +111,106 @@ test('temporary and notebook ingestion extract the same text', async () => {
   assert.equal(temporary.chunkResult, undefined);
   assert.ok(notebook.chunkResult.chunks.length);
 });
+
+test('model catalog includes publisher logos for curated, live and offline models', async (t) => {
+  const { GET } = route(
+    {
+      '@/lib/adminSettings': {
+        getAdminSettings: async () => ({
+          flags: [],
+          modelConfig: {
+            enabledModelIds: ['emate', 'google/gemma-4-31b-it:free', 'new-brand/example:free'],
+          },
+        }),
+      },
+    },
+    '@/app/api/models/route'
+  );
+  const upstream = t.mock.method(global, 'fetch', async () =>
+    Response.json({
+      data: [
+        { id: 'google/gemma-4-31b-it:free', pricing: { prompt: '0', completion: '0' } },
+        {
+          id: 'new-brand/example:free',
+          name: 'Example',
+          pricing: { prompt: '0', completion: '0' },
+        },
+      ],
+    })
+  );
+  const logos = async () =>
+    Object.fromEntries((await (await GET()).json()).models.map((m) => [m.id, m.logoUrl]));
+  const live = await logos();
+  assert.equal(live.emate, '/asset/images/e.svg');
+  assert.equal(
+    live['google/gemma-4-31b-it:free'],
+    'https://openrouter.ai/images/icons/brands/google.svg'
+  );
+  assert.equal(
+    live['new-brand/example:free'],
+    'https://openrouter.ai/images/icons/brands/new-brand.svg'
+  );
+  upstream.mock.mockImplementation(async () => {
+    throw new Error('offline');
+  });
+  const offline = await logos();
+  assert.equal(offline['google/gemma-4-31b-it:free'], live['google/gemma-4-31b-it:free']);
+});
+
+test('live model refresh removes retired or paid models and honors visibility controls', async (t) => {
+  const { GET } = route(
+    {
+      '@/lib/adminSettings': {
+        getAdminSettings: async () => ({ flags: [], modelConfig: { enabledModelIds: [] } }),
+      },
+    },
+    '@/app/api/runtime-config/route'
+  );
+  const pricing = { prompt: '0', completion: '0' };
+  const first = { id: '~brand/latest:free', name: 'Latest', pricing };
+  let data = [
+    first,
+    first,
+    { id: 'cost/request', pricing: { ...pricing, request: '0.1' } },
+    { id: 'cost/fake:free', pricing: { ...pricing, completion: '1' } },
+    { id: 'audio/only', pricing, architecture: { output_modalities: ['audio'] } },
+    { id: 'brand/experimental:free', pricing },
+    { id: 'bad/incomplete:free' },
+  ];
+  t.mock.method(global, 'fetch', async (url) =>
+    url.endsWith('/models')
+      ? Response.json({ data })
+      : Response.json({
+          data: [{ slug: 'brand', icon: { url: '/images/icons/brands/brand.svg?v=2' } }],
+        })
+  );
+  const list = async () => (await (await GET()).json()).modelConfig.models;
+  const initial = await list();
+  assert.deepEqual(
+    initial.map((m) => m.id),
+    ['emate', first.id]
+  );
+  assert.equal(initial[1].logoUrl, 'https://openrouter.ai/images/icons/brands/brand.svg?v=2');
+  data = [{ id: 'brand/next', name: 'New', pricing }];
+  assert.deepEqual(
+    (await list()).map((m) => m.id),
+    ['emate', 'brand/next']
+  );
+});
+
+test('default model lists discover new publishers while custom allowlists remain restricted', () => {
+  const { enabledModels, parseFreeModels } = route({}, '@/lib/freeModelCatalog');
+  const { ALL_FREE_MODELS } = route({}, '@/lib/modelConfig');
+  const catalog = parseFreeModels(
+    ['a/one', 'b/two'].map((id) => ({ id, name: 'Same', pricing: { prompt: 0, completion: 0 } }))
+  );
+  assert.equal(new Set(catalog.map((m) => m.name)).size, 3);
+  assert.equal(
+    enabledModels(catalog, { enabledModelIds: ALL_FREE_MODELS.map((m) => m.id) }).length,
+    3
+  );
+  assert.deepEqual(
+    enabledModels(catalog, { enabledModelIds: ['b/two'] }).map((m) => m.id),
+    ['emate', 'b/two']
+  );
+});

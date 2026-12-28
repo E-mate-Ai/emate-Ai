@@ -1,6 +1,28 @@
 const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
 const assert = require('node:assert/strict');
+// Local node_modules can mask missing files in the serverless route bundles.
+for (const route of ['chat', 'parse-pdf', 'documents/parse']) {
+  const manifest = require('node:path').resolve(
+    process.env.DIST_DIR || '.next',
+    'server/app/api',
+    route,
+    'route.js.nft.json'
+  );
+  const { files } = require(manifest);
+  for (const asset of [
+    'tesseract.js/src/worker-script/node/index.js',
+    'tesseract.js-core/tesseract-core-lstm.wasm',
+    'tesseract.js-core/tesseract-core-simd-lstm.wasm',
+    '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
+  ]) {
+    assert.ok(
+      files.some((file) => file.endsWith(asset)),
+      route + ' missing ' + asset
+    );
+  }
+}
+
 // Run against an isolated local production build with fixture data only.
 const errors = [];
 const server = spawn(
@@ -137,6 +159,26 @@ async function run() {
   await email.fill('fixture@example.invalid');
   assert.equal(await email.inputValue(), 'fixture@example.invalid');
   console.log('AUTH FORM');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('nk-guest-credits', '2');
+  });
+  await page.goto(url + '/ai-topper-chat');
+  await page.getByRole('button', { name: 'Select model. Current: e-Mate' }).click();
+  const fresh = page.getByRole('button', { name: 'Sample New', exact: true });
+  await fresh.waitFor();
+  assert.equal(await page.getByText('Sample Paid', { exact: true }).count(), 0);
+  await fresh.click();
+  await page.getByRole('button', { name: 'Select model. Current: Sample New' }).waitFor();
+  await page.reload();
+  await page.getByRole('button', { name: 'Select model. Current: Sample New' }).waitFor();
+  await input.fill('Catalog fixture');
+  await input.press('Enter');
+  await page.getByText('New model reached.', { exact: false }).first().waitFor({ timeout: 30000 });
+  await page.waitForFunction(() => localStorage.getItem('nk-guest-credits') === '1');
+  console.log('Dynamic guest model selection, persistence and single credit verified');
+  await require('./image-drop.cjs')(page, url, true);
+  await require('./image-drop.cjs')(page, url);
   assert.deepEqual(errors, []);
   console.log('VERIFIED');
 }

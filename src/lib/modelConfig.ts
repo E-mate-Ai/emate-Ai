@@ -4,7 +4,17 @@
 // 100% free OpenRouter models available to users.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// OpenRouter hosts publisher logos under the first segment of the model ID.
+export function getModelLogoUrl(id: string): string | undefined {
+  if (id === 'emate') return '/asset/images/e.svg';
+  const publisher = /^~?([a-z0-9][a-z0-9_-]*)\/.+/i.exec(id)?.[1];
+  return publisher
+    ? `https://openrouter.ai/images/icons/brands/${publisher.toLowerCase()}.svg`
+    : undefined;
+}
+
 export interface AIModelDefinition {
+  logoUrl?: string;
   id: string;
   name: string;
   badge: string;
@@ -13,12 +23,13 @@ export interface AIModelDefinition {
   category: 'Flagship' | 'Google' | 'Meta' | 'DeepSeek' | 'Qwen' | 'Mistral' | 'Other';
   pricing: 'free';
   contextLength?: number;
+  supportsImages?: boolean;
 }
 
 /**
  * All 100% free models connected from OpenRouter, with 'emate' at the helm.
  */
-export const ALL_FREE_MODELS: AIModelDefinition[] = [
+const curatedModels: AIModelDefinition[] = [
   {
     id: 'emate',
     name: 'e-Mate',
@@ -121,6 +132,11 @@ export const ALL_FREE_MODELS: AIModelDefinition[] = [
     contextLength: 262144,
   },
 ];
+
+export const ALL_FREE_MODELS: AIModelDefinition[] = curatedModels.map((model) => ({
+  ...model,
+  logoUrl: getModelLogoUrl(model.id),
+}));
 
 export interface AdminModelConfig {
   activeEngineForEmate: string; // The underlying model slug that powers 'emate'
